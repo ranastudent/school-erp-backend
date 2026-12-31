@@ -2,6 +2,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { accountsSummary } from "./fees.js";
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
@@ -71,7 +72,7 @@ dashboardRouter.get("/teacher", requireRole("TEACHER"), async (req, res) => {
 });
 
 dashboardRouter.get("/accounts", requireRole("ACCOUNTANT"), async (_req, res) => {
-  res.json({ students: await prisma.student.count() });
+  res.json({ students: await prisma.student.count(), ...(await accountsSummary()) });
 });
 
 const enrollmentView = {

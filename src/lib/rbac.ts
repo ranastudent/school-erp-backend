@@ -26,6 +26,7 @@ export type Permission =
   | "leave.approve_staff"
   | "leave.approve_student"
   | "fees.manage"
+  | "fees.view"
   | "fees.waive_approve"
   | "notices.publish"
   | "website.manage"
@@ -40,6 +41,7 @@ const MATRIX: Record<AppRole, Permission[]> = {
     "students.view_all",
     "notices.publish",
     "website.manage",
+    "fees.view",
     "self.view",
   ],
   HEADMASTER: [
@@ -49,6 +51,7 @@ const MATRIX: Record<AppRole, Permission[]> = {
     "results.publish",
     "leave.approve_staff",
     "fees.waive_approve",
+    "fees.view",
     "notices.publish",
     "website.manage",
     "self.view",
@@ -60,7 +63,7 @@ const MATRIX: Record<AppRole, Permission[]> = {
     "attendance.take",
     "self.view",
   ],
-  ACCOUNTANT: ["students.view_all", "fees.manage", "self.view"],
+  ACCOUNTANT: ["students.view_all", "fees.manage", "fees.view", "self.view"],
   STUDENT: ["self.view"],
   GUARDIAN: ["self.view"],
 };

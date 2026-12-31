@@ -138,6 +138,7 @@ async function main() {
 
   await seedWebsite(institutionId);
   await seedRoutineAndCalendar(nine.id, year.id);
+  await seedFees(institutionId, year.id, year.name, nine.classId);
 
   console.log("Seed complete");
 }
@@ -245,6 +246,74 @@ async function seedRoutineAndCalendar(sectionId: string, academicYearId: string)
       await prisma.calendarEvent.create({
         data: { academicYearId, title: e.title, type: e.type, startsOn: new Date(e.startsOn), endsOn: new Date(e.endsOn) },
       });
+    }
+  }
+}
+
+// ---- Phase 4: fee heads, structure, January invoices ------------------------
+// student1's January invoice is paid; student2 still owes it (used to demo the dues lock).
+async function seedFees(institutionId: string, academicYearId: string, yearName: string, nineClassId: string) {
+  const heads: Record<string, string> = {};
+  for (const h of [
+    { code: "ADM", name: "ভর্তি ফি" },
+    { code: "TUI", name: "মাসিক বেতন" },
+    { code: "EXM", name: "পরীক্ষা ফি" },
+  ]) {
+    const row = await prisma.feeHead.upsert({
+      where: { institutionId_code: { institutionId, code: h.code } },
+      update: {},
+      create: { institutionId, ...h },
+    });
+    heads[h.code] = row.id;
+  }
+  const classes = await prisma.schoolClass.findMany({ where: { institutionId } });
+  for (const c of classes) {
+    for (const [code, amount] of [["TUI", 500 + c.level * 50], ["EXM", 400]] as const) {
+      await prisma.feeStructure.upsert({
+        where: { academicYearId_classId_feeHeadId: { academicYearId, classId: c.id, feeHeadId: heads[code] } },
+        update: {},
+        create: { academicYearId, classId: c.id, feeHeadId: heads[code], amount },
+      });
+    }
+  }
+
+  const next = async (prefix: string) => {
+    const key = `${prefix}-${yearName}`;
+    const c = await prisma.counter.upsert({ where: { key }, update: { value: { increment: 1 } }, create: { key, value: 1 } });
+    return `${key}-${String(c.value).padStart(5, "0")}`;
+  };
+  const tuition = await prisma.feeStructure.findUniqueOrThrow({
+    where: { academicYearId_classId_feeHeadId: { academicYearId, classId: nineClassId, feeHeadId: heads.TUI } },
+  });
+  const title = "January 2027 tuition";
+  for (const username of ["student1", "student2"]) {
+    const st = await prisma.student.findFirstOrThrow({ where: { user: { username } } });
+    let inv = await prisma.invoice.findUnique({ where: { studentId_title: { studentId: st.id, title } } });
+    if (!inv) {
+      inv = await prisma.invoice.create({
+        data: {
+          invoiceNo: await next("INV"),
+          studentId: st.id,
+          academicYearId,
+          title,
+          dueOn: new Date("2027-01-15"),
+          amount: tuition.amount,
+          items: { create: [{ feeHeadId: heads.TUI, description: "মাসিক বেতন (জানুয়ারি)", amount: tuition.amount }] },
+        },
+      });
+      if (username === "student1") {
+        const acc = await prisma.user.findUnique({ where: { username: "accountant" } });
+        await prisma.payment.create({
+          data: {
+            receiptNo: await next("RCP"),
+            invoiceId: inv.id,
+            studentId: st.id,
+            amount: inv.amount,
+            method: "CASH",
+            receivedById: acc?.id,
+          },
+        });
+      }
     }
   }
 }

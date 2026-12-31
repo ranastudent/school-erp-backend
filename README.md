@@ -35,7 +35,7 @@ REST API for the School ERP. The web frontend lives in
 | GET | `/api/dashboard/admin` | SUPER_ADMIN | → `{ classes, sections, subjects, usersByRole: [{ role, count }] }` |
 | GET | `/api/dashboard/headmaster` | HEADMASTER | → `{ students, sections, teachers: [...] }` |
 | GET | `/api/dashboard/teacher` | TEACHER | → `{ designation, qualification, subjects: [...], classTeacherOf: [...] }` |
-| GET | `/api/dashboard/accounts` | ACCOUNTANT | → `{ students }` |
+| GET | `/api/dashboard/accounts` | ACCOUNTANT | → `{ students, ...fees summary }` (see Fees) |
 | GET | `/api/dashboard/student` | STUDENT | → `{ studentNo, className, section, roll, academicYear, guardian }` |
 | GET | `/api/dashboard/guardian` | GUARDIAN | → `{ children: [{ id, name, className, section, roll }] }` |
 
@@ -128,6 +128,42 @@ Summary shape: `{ present, absent, late, leave, total, percent }`.
 | GET | `/api/attendance/sections/:id/report?from&to` | SUPER_ADMIN, HEADMASTER, class teacher of the section | → `{ from, to, daysMarked, students: [{ studentId, studentNo, name, roll, ...Summary }] }` (default range = current academic year) |
 | GET | `/api/attendance/me?from&to` | STUDENT | → `{ studentId, from, to, summary: Summary, records: [{ date, status, remark }] }` |
 | GET | `/api/attendance/students/:studentId?from&to` | GUARDIAN (own child), class teacher, SUPER_ADMIN, HEADMASTER, the student | same as `/me` |
+
+### Fees (phase 4)
+
+Dues are computed on every request: **due = Σ invoices (not cancelled) − Σ payments − Σ approved waivers**.
+`view` = SUPER_ADMIN, HEADMASTER, ACCOUNTANT (`fees.view`). `manage` = ACCOUNTANT (`fees.manage`).
+Payment methods: `CASH`, `BKASH`, `NAGAD`, `ROCKET`, `BANK`, `CARD`, `OTHER`.
+
+Invoice shape: `{ id, invoiceNo, title, issuedOn, dueOn, cancelledAt, student: { id, studentNo, name }, items: [{ id, description, amount, feeHead: { code, name } | null }], amount, paid, waived, due, status: UNPAID|PARTIAL|PAID|CANCELLED, overdue }`.
+Receipt shape: `{ receiptNo, paidOn, amount, method, reference, receivedBy, institution: { name, nameBn, address, phone, logoUrl }, student: { id, studentNo, name, className, section, roll }, invoice: { id, invoiceNo, title, amount, paid, waived, due, status } }`.
+Statement shape: `{ studentId, totals: { invoiced, paid, waived, due }, invoices: Invoice[] }`.
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/fees/heads` | view | → `{ heads: [{ id, code, name, description, isActive }] }` |
+| POST | `/api/fees/heads` | manage | `{ code, name, description?, isActive=true }` → `201 { head }` |
+| PATCH | `/api/fees/heads/:id` | manage | partial → `{ head }` |
+| GET | `/api/fees/structure?classId=&academicYearId=` | view | → `{ academicYear: { id, name }, items: [{ id, classId, className, feeHeadId, feeHead: { code, name }, amount }] }` |
+| PUT | `/api/fees/structure` | manage | `{ classId, academicYearId?, items: [{ feeHeadId, amount }] }` → `{ ok }` (replaces that class/year) |
+| POST | `/api/fees/invoices` | manage | `{ studentId, title, dueOn, items: [{ feeHeadId?, description, amount }] }` → `201 { invoice }` |
+| POST | `/api/fees/invoices/generate` | manage | `{ classId, title, dueOn, feeHeadIds? }` → `201 { created, skipped, amountPerStudent }` (one invoice per enrolled student from the structure; same title is skipped) |
+| GET | `/api/fees/invoices?studentId=&classId=&status=` | view | *paged* → `{ items: Invoice[], total, page, pageSize }` |
+| GET | `/api/fees/invoices/:id` | view; STUDENT own; GUARDIAN child | → `{ invoice: Invoice & { payments: [{ id, receiptNo, amount, method, reference, paidOn }], waivers: [{ id, amount, reason, status, decidedAt }] } }` |
+| POST | `/api/fees/invoices/:id/cancel` | manage | `{ reason }` → `{ ok }` · `409 has_payments`, `409 already_cancelled` |
+| POST | `/api/fees/payments` | manage | `{ invoiceId, amount, method, reference?, paidOn? }` → `201 { receipt }` · `400 overpayment { due }`, `409 invoice_cancelled` |
+| GET | `/api/fees/payments?from=&to=&method=&studentId=` | view | *paged* → `{ items: [{ id, receiptNo, amount, method, reference, paidOn, invoice: { invoiceNo, title }, student: { id, studentNo, name }, receivedBy }], totalAmount, total, page, pageSize }` |
+| GET | `/api/fees/receipts/:receiptNo` | view; STUDENT own; GUARDIAN child | → `{ receipt }` |
+| POST | `/api/fees/waivers` | ACCOUNTANT, HEADMASTER | `{ invoiceId, amount, reason }` → `201 { waiver }` (status `PENDING`; does not change dues yet) · `400 exceeds_due { due }` |
+| GET | `/api/fees/waivers?status=PENDING\|APPROVED\|REJECTED` | view | → `{ items: [{ id, amount, reason, status, createdAt, decidedAt, decisionNote, invoice: { id, invoiceNo, title, amount }, student: { id, studentNo, name }, requestedBy, decidedBy }] }` |
+| POST | `/api/fees/waivers/:id/approve` | HEADMASTER | `{ note? }` → `{ waiver }` · `409 already_decided`, `409 exceeds_due` |
+| POST | `/api/fees/waivers/:id/reject` | HEADMASTER | `{ note? }` → `{ waiver }` |
+| GET | `/api/fees/dues?classId=&sectionId=` | view | → `{ items: [{ studentId, studentNo, name, className, section, roll, invoiced, paid, waived, due }], totalDue }` (only `due > 0`, current year) |
+| GET | `/api/fees/me` | STUDENT | → Statement |
+| GET | `/api/fees/students/:studentId` | view; STUDENT own; GUARDIAN child | → Statement |
+| GET | `/api/fees/summary` | view | → `{ invoiced, invoiceCount, collected, paymentCount, waived, outstanding, collectedToday, collectedThisMonth, studentsWithDues, pendingWaivers, byMethod: [{ method, amount, count }], recentPayments: [{ receiptNo, amount, method, paidOn, student }] }` |
+
+`GET /api/dashboard/accounts` (ACCOUNTANT) now returns `{ students, ...summary }`.
 
 ## Workflow
 

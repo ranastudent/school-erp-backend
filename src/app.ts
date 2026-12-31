@@ -12,6 +12,7 @@ import { academicsRouter } from "./routes/academics.js";
 import { routineRouter } from "./routes/routine.js";
 import { calendarRouter, publicCalendarRouter } from "./routes/calendar.js";
 import { attendanceRouter } from "./routes/attendance.js";
+import { feesRouter } from "./routes/fees.js";
 
 export function createApp() {
   const app = express();
@@ -42,6 +43,7 @@ export function createApp() {
   app.use("/api/routine", routineRouter);
   app.use("/api/calendar", calendarRouter);
   app.use("/api/attendance", attendanceRouter);
+  app.use("/api/fees", feesRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/dashboard", dashboardRouter);
 
