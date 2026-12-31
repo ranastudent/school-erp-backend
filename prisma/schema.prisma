@@ -65,6 +65,7 @@ model AcademicYear {
   calendarEvents CalendarEvent[]
   feeStructures  FeeStructure[]
   invoices       Invoice[]
+  exams          Exam[]
 
   @@unique([institutionId, name])
 }
@@ -134,6 +135,7 @@ model Student {
   invoices    Invoice[]
   payments    Payment[]
   waivers     Waiver[]
+  marks       Mark[]
 }
 
 model SchoolClass {
@@ -162,6 +164,8 @@ model Section {
   subjects     SectionSubject[]
   routineSlots RoutineSlot[]
   attendance   Attendance[]
+  examSections ExamSection[]
+  marks        Mark[]
 
   @@unique([classId, name])
 }
@@ -175,6 +179,7 @@ model Subject {
 
   sections     SectionSubject[]
   routineSlots RoutineSlot[]
+  marks        Mark[]
 
   @@unique([institutionId, code])
 }
@@ -502,4 +507,67 @@ model Waiver {
   createdAt     DateTime     @default(now())
 
   @@index([studentId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5 — exams and results.
+// Workflow per (exam, section): DRAFT (subject teachers enter marks)
+//   → VERIFIED (class teacher) → PUBLISHED (headmaster).
+
+model Exam {
+  id             String        @id @default(cuid())
+  academicYearId String
+  academicYear   AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  name           String
+  startsOn       DateTime      @db.Date
+  endsOn         DateTime      @db.Date
+  fullMarks      Int           @default(100)
+  passMarks      Int           @default(33)
+  instructions   String?
+  createdAt      DateTime      @default(now())
+  sections       ExamSection[]
+  marks          Mark[]
+
+  @@unique([academicYearId, name])
+}
+
+enum ResultStatus {
+  DRAFT
+  VERIFIED
+  PUBLISHED
+}
+
+model ExamSection {
+  id            String       @id @default(cuid())
+  examId        String
+  exam          Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  sectionId     String
+  section       Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  status        ResultStatus @default(DRAFT)
+  verifiedById  String?
+  verifiedAt    DateTime?
+  publishedById String?
+  publishedAt   DateTime?
+  returnNote    String?
+
+  @@unique([examId, sectionId])
+}
+
+model Mark {
+  id          String   @id @default(cuid())
+  examId      String
+  exam        Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  sectionId   String
+  section     Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  marks       Int?
+  absent      Boolean  @default(false)
+  enteredById String?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([examId, studentId, subjectId])
+  @@index([examId, sectionId])
 }

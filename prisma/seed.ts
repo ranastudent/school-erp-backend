@@ -139,6 +139,7 @@ async function main() {
   await seedWebsite(institutionId);
   await seedRoutineAndCalendar(nine.id, year.id);
   await seedFees(institutionId, year.id, year.name, nine.classId);
+  await seedExam(year.id, nine.id);
 
   console.log("Seed complete");
 }
@@ -316,6 +317,40 @@ async function seedFees(institutionId: string, academicYearId: string, yearName:
       }
     }
   }
+}
+
+// ---- Phase 5: a published Half Yearly exam for Class 9-A ---------------------
+async function seedExam(academicYearId: string, sectionId: string) {
+  const exam = await prisma.exam.upsert({
+    where: { academicYearId_name: { academicYearId, name: "Half Yearly 2027" } },
+    update: {},
+    create: { academicYearId, name: "Half Yearly 2027", startsOn: new Date("2027-06-15"), endsOn: new Date("2027-06-30") },
+  });
+  const es = await prisma.examSection.findUnique({ where: { examId_sectionId: { examId: exam.id, sectionId } } });
+  if (es) return;
+  const subjects = await prisma.sectionSubject.findMany({ where: { sectionId }, orderBy: { subject: { code: "asc" } } });
+  const enrollments = await prisma.enrollment.findMany({ where: { sectionId, academicYearId }, orderBy: { roll: "asc" } });
+  const scores = [
+    [85, 78, 92, 74],
+    [72, 81, 66, 88],
+  ];
+  await prisma.mark.createMany({
+    data: enrollments.flatMap((e, i) =>
+      subjects.map((ss, j) => ({
+        examId: exam.id,
+        studentId: e.studentId,
+        subjectId: ss.subjectId,
+        sectionId,
+        marks: scores[i % scores.length][j % 4],
+        enteredById: null,
+      })),
+    ),
+    skipDuplicates: true,
+  });
+  const hm = await prisma.user.findUnique({ where: { username: "headmaster" } });
+  await prisma.examSection.create({
+    data: { examId: exam.id, sectionId, status: "PUBLISHED", verifiedAt: new Date(), publishedAt: new Date(), publishedById: hm?.id },
+  });
 }
 
 main()

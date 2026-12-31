@@ -165,6 +165,38 @@ Statement shape: `{ studentId, totals: { invoiced, paid, waived, due }, invoices
 
 `GET /api/dashboard/accounts` (ACCOUNTANT) now returns `{ students, ...summary }`.
 
+### Exams & results (phase 5)
+
+Workflow per (exam, section): `DRAFT` → subject teachers enter marks → class teacher **verify** → `VERIFIED` (marks locked) →
+headmaster **publish** → `PUBLISHED`. Headmaster can **return** to `DRAFT` with a note; the class teacher can **unverify** before publishing.
+
+Grading (percentage of `fullMarks`): 80+ A+ (5), 70 A (4), 60 A- (3.5), 50 B (3), 40 C (2), `passMarks`(33)+ D (1), below F (0).
+GPA = average subject point (2 decimals). Any F or absent → GPA 0.00, grade F. Position: passed first, then GPA, then total marks.
+
+**Dues lock:** `admit-card` and `marksheet` check the student's dues on every request. While `due > 0` they return
+`403 { "error": "dues_pending", "due": <taka> }`, for every caller. When dues reach zero they work again on the next request (no flag to reset).
+
+`:studentId` may be `me` for a signed-in STUDENT. Per-student access: the student, their GUARDIAN, the class teacher, SUPER_ADMIN, HEADMASTER.
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/exams?year=` | signed in | → `{ exams: [{ id, name, academicYearId, startsOn, endsOn, fullMarks, passMarks, instructions }] }` |
+| POST | `/api/exams` | SUPER_ADMIN, HEADMASTER | `{ name, startsOn, endsOn, fullMarks=100, passMarks=33, instructions?, academicYearId? }` → `201 { exam }` |
+| GET | `/api/exams/:examId` | signed in | → `{ exam }` |
+| PATCH | `/api/exams/:examId` | SUPER_ADMIN, HEADMASTER | partial → `{ exam }` (`409 marks_exist` when changing marks settings after entry) |
+| DELETE | `/api/exams/:examId` | SUPER_ADMIN, HEADMASTER | → `204` · `409 marks_exist` |
+| GET | `/api/exams/:examId/sections/:sectionId` | SUPER_ADMIN, HEADMASTER, TEACHER of the section | → `{ examId, sectionId, status, verifiedAt, publishedAt, returnNote, students, complete, subjects: [{ subjectId, code, name, teacher, entered, total }] }` |
+| GET | `/api/exams/:examId/sections/:sectionId/subjects/:subjectId/marks` | subject teacher, class teacher, SUPER_ADMIN, HEADMASTER | → `{ exam, status, editable, students: [{ studentId, studentNo, name, roll, marks, absent }] }` |
+| PUT | `/api/exams/:examId/sections/:sectionId/subjects/:subjectId/marks` | the TEACHER assigned to that subject in that section | `{ marks: [{ studentId, marks?, absent=false }] }` → `{ saved }` · `409 marks_locked`, `400 marks_exceed_full_marks`, `400 student_not_in_section` (audited with before/after) |
+| POST | `/api/exams/:examId/sections/:sectionId/verify` | class teacher of the section | → section status · `409 marks_incomplete { missing: [{ subjectId, code, missing }] }`, `409 invalid_status` |
+| POST | `/api/exams/:examId/sections/:sectionId/unverify` | class teacher | → section status (VERIFIED → DRAFT) |
+| POST | `/api/exams/:examId/sections/:sectionId/publish` | HEADMASTER | → section status (VERIFIED → PUBLISHED) |
+| POST | `/api/exams/:examId/sections/:sectionId/return` | HEADMASTER | `{ note }` → section status (VERIFIED/PUBLISHED → DRAFT) |
+| GET | `/api/exams/:examId/sections/:sectionId/results` | class teacher, SUPER_ADMIN, HEADMASTER | → `{ exam, status, summary: { students, passed, gpa5 }, students: [{ studentId, studentNo, name, roll, subjects: [{ subjectId, code, name, marks, absent, grade, point }], totalMarks, fullTotal, gpa, grade, passed, position }] }` (any status) |
+| GET | `/api/exams/:examId/admit-card/:studentId` | per-student access · **dues-locked** | → `{ admitCard: { institution, exam, student: { id, studentNo, name, className, section, roll, academicYear }, subjects: [{ code, name }], issuedAt } }` · `404 not_enrolled_for_exam` |
+| GET | `/api/exams/:examId/marksheet/:studentId` | per-student access · **dues-locked** | → `{ marksheet: { institution, exam, student, subjects: [...], totalMarks, fullTotal, gpa, grade, passed, position, sectionSize, publishedAt } }` · `404 result_not_published` |
+| GET | `/api/exams/students/:studentId/overview` | per-student access | → `{ studentId, due, locked, exams: [{ ...exam, resultPublished, admitCardAvailable, marksheetAvailable }] }` (never locked; use it to show the lock banner) |
+
 ## Workflow
 
 Push to `dev` → GitHub Actions (typecheck, tests on a fresh Postgres, build, smoke test) →
