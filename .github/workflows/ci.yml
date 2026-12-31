@@ -1,0 +1,67 @@
+# CI gate: work is pushed to `dev`. Only a commit that passes every check is
+# fast-forwarded to `main`; Render auto-deploys `main`.
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: erp
+          POSTGRES_DB: erp_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U erp"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://erp:erp@localhost:5432/erp_test
+      AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      SEED_DEMO_PASSWORD: ci-demo-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Migrate and seed test database
+        run: npx prisma migrate deploy && npm run db:seed
+      - run: npm run typecheck
+      - name: Unit and API integration tests
+        run: npm test
+      - run: npm run build
+      - name: Smoke-test the compiled server
+        run: |
+          PORT=4010 node dist/server.js &
+          for i in $(seq 1 30); do curl -sf localhost:4010/api/health && break; sleep 1; done
+          curl -sf localhost:4010/api/health | grep '"db":"up"'
+
+  promote:
+    name: Promote dev to main
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fast-forward main to the tested commit
+        run: |
+          git fetch origin main || echo "main does not exist yet"
+          git push origin "${GITHUB_SHA}:refs/heads/main"

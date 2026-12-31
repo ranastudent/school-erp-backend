@@ -1,0 +1,185 @@
+// School ERP — database schema
+// Generic names (SchoolClass = Program, Section, Term via AcademicYear) so the
+// same model can later serve colleges and universities.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  HEADMASTER
+  TEACHER
+  ACCOUNTANT
+  STUDENT
+  GUARDIAN
+}
+
+model Institution {
+  id        String   @id @default(cuid())
+  name      String
+  nameBn    String?
+  eiin      String?
+  address   String?
+  phone     String?
+  email     String?
+  createdAt DateTime @default(now())
+
+  users         User[]
+  academicYears AcademicYear[]
+  classes       SchoolClass[]
+  subjects      Subject[]
+}
+
+model AcademicYear {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  name          String // e.g. "2027"
+  startsOn      DateTime
+  endsOn        DateTime
+  isCurrent     Boolean     @default(false)
+
+  enrollments Enrollment[]
+
+  @@unique([institutionId, name])
+}
+
+model User {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  username      String      @unique
+  passwordHash  String
+  role          Role
+  name          String
+  phone         String?
+  email         String?
+  isActive      Boolean     @default(true)
+  mustChangePwd Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  teacher   Teacher?
+  student   Student?
+  guardian  Guardian?
+  auditLogs AuditLog[]
+}
+
+model Teacher {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  designation    String
+  qualification  String
+  experienceYrs  Int      @default(0)
+  bio            String?
+  photoUrl       String?
+  showOnWebsite  Boolean  @default(true)
+  joinedOn       DateTime @default(now())
+
+  classTeacherOf Section[]        @relation("ClassTeacher")
+  subjects       SectionSubject[]
+}
+
+model Guardian {
+  id       String    @id @default(cuid())
+  userId   String    @unique
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  relation String    @default("Parent")
+  children Student[]
+}
+
+model Student {
+  id         String    @id @default(cuid())
+  userId     String    @unique
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentNo  String    @unique
+  dob        DateTime?
+  gender     String?
+  address    String?
+  guardianId String?
+  guardian   Guardian? @relation(fields: [guardianId], references: [id])
+
+  enrollments Enrollment[]
+}
+
+model SchoolClass {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  name          String // "Class 9"
+  level         Int // ordering, used for promotion
+  sections      Section[]
+
+  @@unique([institutionId, name])
+}
+
+model Section {
+  id             String      @id @default(cuid())
+  classId        String
+  schoolClass    SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name           String // "A"
+  room           String?
+  classTeacherId String?
+  classTeacher   Teacher?    @relation("ClassTeacher", fields: [classTeacherId], references: [id])
+
+  enrollments Enrollment[]
+  subjects    SectionSubject[]
+
+  @@unique([classId, name])
+}
+
+model Subject {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  name          String
+  code          String
+
+  sections SectionSubject[]
+
+  @@unique([institutionId, code])
+}
+
+// Which teacher teaches which subject in which section.
+model SectionSubject {
+  id        String   @id @default(cuid())
+  sectionId String
+  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacherId String?
+  teacher   Teacher? @relation(fields: [teacherId], references: [id])
+
+  @@unique([sectionId, subjectId])
+}
+
+model Enrollment {
+  id             String       @id @default(cuid())
+  studentId      String
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  sectionId      String
+  section        Section      @relation(fields: [sectionId], references: [id])
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+  roll           Int
+
+  @@unique([studentId, academicYearId])
+  @@unique([sectionId, academicYearId, roll])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  detail    Json?
+  createdAt DateTime @default(now())
+}
