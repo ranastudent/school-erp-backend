@@ -30,10 +30,25 @@ model Institution {
   email     String?
   createdAt DateTime @default(now())
 
-  users         User[]
-  academicYears AcademicYear[]
-  classes       SchoolClass[]
-  subjects      Subject[]
+  // Public website content
+  website         String?
+  logoUrl         String?
+  establishedYear Int?
+  about           String?
+  aboutBn         String?
+  mission         String?
+  vision          String?
+  headMessage     String?
+
+  users           User[]
+  academicYears   AcademicYear[]
+  classes         SchoolClass[]
+  subjects        Subject[]
+  notices         Notice[]
+  resultSummaries ResultSummary[]
+  admissions      AdmissionInfo[]
+  gallery         GalleryItem[]
+  inquiries       Inquiry[]
 }
 
 model AcademicYear {
@@ -115,6 +130,7 @@ model SchoolClass {
   name          String // "Class 9"
   level         Int // ordering, used for promotion
   sections      Section[]
+  notices       Notice[]
 
   @@unique([institutionId, name])
 }
@@ -182,4 +198,99 @@ model AuditLog {
   entityId  String?
   detail    Json?
   createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2 — public website content
+
+// A notice can be public (website) and/or targeted inside the ERP.
+// audience = [] means every signed-in role; classId = null means every class.
+model Notice {
+  id            String       @id @default(cuid())
+  institutionId String
+  institution   Institution  @relation(fields: [institutionId], references: [id])
+  title         String
+  body          String
+  isPublic      Boolean      @default(true)
+  pinned        Boolean      @default(false)
+  audience      Role[]       @default([])
+  classId       String?
+  schoolClass   SchoolClass? @relation(fields: [classId], references: [id], onDelete: SetNull)
+  attachmentUrl String?
+  publishedAt   DateTime     @default(now())
+  expiresAt     DateTime?
+  createdById   String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([institutionId, publishedAt])
+}
+
+// Past public-exam / internal-exam results shown on the website.
+model ResultSummary {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  year          Int
+  examName      String // "SSC", "JSC", "Annual"
+  className     String?
+  appeared      Int
+  passed        Int
+  gpa5          Int         @default(0)
+  note          String?
+
+  @@unique([institutionId, year, examName])
+}
+
+model AdmissionInfo {
+  id             String      @id @default(cuid())
+  institutionId  String
+  institution    Institution @relation(fields: [institutionId], references: [id])
+  title          String
+  session        String // "2028"
+  classes        String // "Class 6 – Class 9"
+  description    String
+  requirements   String?
+  applicationFee Int         @default(0) // taka
+  seats          Int?
+  opensOn        DateTime?
+  closesOn       DateTime?
+  isOpen         Boolean     @default(true)
+  contactPhone   String?
+  createdAt      DateTime    @default(now())
+}
+
+model GalleryItem {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  title         String
+  imageUrl      String
+  caption       String?
+  album         String      @default("General")
+  sortOrder     Int         @default(0)
+  takenOn       DateTime?
+  createdAt     DateTime    @default(now())
+}
+
+enum InquiryStatus {
+  NEW
+  READ
+  RESOLVED
+}
+
+model Inquiry {
+  id            String        @id @default(cuid())
+  institutionId String
+  institution   Institution   @relation(fields: [institutionId], references: [id])
+  name          String
+  phone         String
+  email         String?
+  subject       String
+  message       String
+  status        InquiryStatus @default(NEW)
+  note          String?
+  createdAt     DateTime      @default(now())
+
+  @@index([institutionId, status, createdAt])
 }

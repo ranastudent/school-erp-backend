@@ -136,7 +136,73 @@ async function main() {
     });
   }
 
+  await seedWebsite(institutionId);
+
   console.log("Seed complete");
+}
+
+// ---- Phase 2: public website content (only fills what is missing) ----------
+async function seedWebsite(institutionId: string) {
+  const inst = await prisma.institution.findUniqueOrThrow({ where: { id: institutionId } });
+  if (!inst.about) {
+    await prisma.institution.update({
+      where: { id: institutionId },
+      data: {
+        establishedYear: 1985,
+        about: "Adarsha High School is a co-educational secondary school committed to quality education.",
+        aboutBn:
+          "আদর্শ উচ্চ বিদ্যালয় ১৯৮৫ সালে প্রতিষ্ঠিত একটি সহশিক্ষা মাধ্যমিক বিদ্যালয়। মানসম্মত শিক্ষা ও নৈতিক মূল্যবোধ গঠনে আমরা প্রতিশ্রুতিবদ্ধ।",
+        mission: "প্রতিটি শিক্ষার্থীকে জ্ঞান, দক্ষতা ও নৈতিকতায় সমৃদ্ধ করা।",
+        vision: "একটি আধুনিক, প্রযুক্তিনির্ভর ও মানবিক শিক্ষা প্রতিষ্ঠান।",
+        headMessage: "আমাদের বিদ্যালয়ের ওয়েবসাইটে আপনাকে স্বাগতম।",
+      },
+    });
+  }
+
+  const notices = [
+    { title: "২০২৭ শিক্ষাবর্ষের ক্লাস শুরু", body: "১ জানুয়ারি ২০২৭ থেকে সকল শ্রেণির ক্লাস শুরু হবে।", pinned: true },
+    { title: "বার্ষিক ক্রীড়া প্রতিযোগিতা", body: "ফেব্রুয়ারির শেষ সপ্তাহে বার্ষিক ক্রীড়া প্রতিযোগিতা অনুষ্ঠিত হবে।", pinned: false },
+  ];
+  for (const n of notices) {
+    const exists = await prisma.notice.findFirst({ where: { institutionId, title: n.title } });
+    if (!exists) await prisma.notice.create({ data: { institutionId, ...n, isPublic: true } });
+  }
+
+  for (const r of [
+    { year: 2025, examName: "SSC", className: "Class 10", appeared: 120, passed: 114, gpa5: 38 },
+    { year: 2026, examName: "SSC", className: "Class 10", appeared: 132, passed: 128, gpa5: 45 },
+  ]) {
+    await prisma.resultSummary.upsert({
+      where: { institutionId_year_examName: { institutionId, year: r.year, examName: r.examName } },
+      update: {},
+      create: { institutionId, ...r },
+    });
+  }
+
+  if ((await prisma.admissionInfo.count({ where: { institutionId } })) === 0) {
+    await prisma.admissionInfo.create({
+      data: {
+        institutionId,
+        title: "ভর্তি বিজ্ঞপ্তি ২০২৭",
+        session: "2027",
+        classes: "Class 6 – Class 9",
+        description: "৬ষ্ঠ থেকে ৯ম শ্রেণিতে সীমিত আসনে ভর্তি চলছে।",
+        requirements: "জন্ম নিবন্ধন সনদ, পূর্ববর্তী শ্রেণির প্রশংসাপত্র, ২ কপি ছবি",
+        applicationFee: 500,
+        seats: 60,
+        contactPhone: "01700-000000",
+      },
+    });
+  }
+
+  if ((await prisma.galleryItem.count({ where: { institutionId } })) === 0) {
+    await prisma.galleryItem.createMany({
+      data: [
+        { institutionId, title: "বিদ্যালয় ভবন", imageUrl: "/images/gallery/building.jpg", album: "Campus", sortOrder: 1 },
+        { institutionId, title: "বার্ষিক ক্রীড়া", imageUrl: "/images/gallery/sports.jpg", album: "Events", sortOrder: 2 },
+      ],
+    });
+  }
 }
 
 main()
