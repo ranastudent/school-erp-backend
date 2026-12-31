@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./lib/db.js";
 import { HttpError } from "./lib/http.js";
@@ -7,6 +8,10 @@ import { authRouter } from "./routes/auth.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { publicRouter } from "./routes/public.js";
 import { adminWebsiteRouter } from "./routes/admin-website.js";
+import { academicsRouter } from "./routes/academics.js";
+import { routineRouter } from "./routes/routine.js";
+import { calendarRouter, publicCalendarRouter } from "./routes/calendar.js";
+import { attendanceRouter } from "./routes/attendance.js";
 
 export function createApp() {
   const app = express();
@@ -30,14 +35,20 @@ export function createApp() {
   });
 
   // Public data for the website (no login).
+  app.use("/api/public/calendar", publicCalendarRouter);
   app.use("/api/public", publicRouter);
   app.use("/api/admin", adminWebsiteRouter);
+  app.use("/api/academics", academicsRouter);
+  app.use("/api/routine", routineRouter);
+  app.use("/api/calendar", calendarRouter);
+  app.use("/api/attendance", attendanceRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/dashboard", dashboardRouter);
 
   app.use((_req, res) => res.status(404).json({ error: "not_found" }));
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, ...err.extra });
+    if (err instanceof ZodError) return res.status(400).json({ error: "invalid_input" });
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
       if (err.code === "P2025") return res.status(404).json({ error: "not_found" });
       if (err.code === "P2002") return res.status(409).json({ error: "already_exists" });

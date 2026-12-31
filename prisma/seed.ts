@@ -137,6 +137,7 @@ async function main() {
   }
 
   await seedWebsite(institutionId);
+  await seedRoutineAndCalendar(nine.id, year.id);
 
   console.log("Seed complete");
 }
@@ -202,6 +203,49 @@ async function seedWebsite(institutionId: string) {
         { institutionId, title: "বার্ষিক ক্রীড়া", imageUrl: "/images/gallery/sports.jpg", album: "Events", sortOrder: 2 },
       ],
     });
+  }
+}
+
+// ---- Phase 3: routine for Class 9-A and the 2027 calendar ------------------
+async function seedRoutineAndCalendar(sectionId: string, academicYearId: string) {
+  if ((await prisma.routineSlot.count({ where: { sectionId } })) === 0) {
+    const assignments = await prisma.sectionSubject.findMany({
+      where: { sectionId },
+      include: { subject: true },
+      orderBy: { subject: { code: "asc" } },
+    });
+    const times = [
+      ["09:00", "09:45"],
+      ["09:50", "10:35"],
+      ["10:40", "11:25"],
+      ["11:30", "12:15"],
+    ];
+    const data = [];
+    // Bangladesh school week: Saturday(6), Sunday(0) … Wednesday(3); Thursday(4) too.
+    for (const day of [6, 0, 1, 2, 3, 4]) {
+      for (const [p, [startTime, endTime]] of times.entries()) {
+        const a = assignments[(p + day) % assignments.length];
+        data.push({ sectionId, dayOfWeek: day, periodNo: p + 1, startTime, endTime, subjectId: a?.subjectId, teacherId: a?.teacherId });
+      }
+    }
+    await prisma.routineSlot.createMany({ data });
+  }
+
+  const events = [
+    { title: "শিক্ষাবর্ষ শুরু", type: "EVENT", startsOn: "2027-01-01", endsOn: "2027-01-01" },
+    { title: "শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস", type: "HOLIDAY", startsOn: "2027-02-21", endsOn: "2027-02-21" },
+    { title: "স্বাধীনতা দিবস", type: "HOLIDAY", startsOn: "2027-03-26", endsOn: "2027-03-26" },
+    { title: "অর্ধবার্ষিক পরীক্ষা", type: "EXAM", startsOn: "2027-06-15", endsOn: "2027-06-30" },
+    { title: "বিজয় দিবস", type: "HOLIDAY", startsOn: "2027-12-16", endsOn: "2027-12-16" },
+    { title: "বার্ষিক পরীক্ষা", type: "EXAM", startsOn: "2027-11-15", endsOn: "2027-11-30" },
+  ] as const;
+  for (const e of events) {
+    const exists = await prisma.calendarEvent.findFirst({ where: { academicYearId, title: e.title } });
+    if (!exists) {
+      await prisma.calendarEvent.create({
+        data: { academicYearId, title: e.title, type: e.type, startsOn: new Date(e.startsOn), endsOn: new Date(e.endsOn) },
+      });
+    }
   }
 }
 

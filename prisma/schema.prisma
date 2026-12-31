@@ -60,7 +60,8 @@ model AcademicYear {
   endsOn        DateTime
   isCurrent     Boolean     @default(false)
 
-  enrollments Enrollment[]
+  enrollments    Enrollment[]
+  calendarEvents CalendarEvent[]
 
   @@unique([institutionId, name])
 }
@@ -99,6 +100,7 @@ model Teacher {
 
   classTeacherOf Section[]        @relation("ClassTeacher")
   subjects       SectionSubject[]
+  routineSlots   RoutineSlot[]
 }
 
 model Guardian {
@@ -121,6 +123,7 @@ model Student {
   guardian   Guardian? @relation(fields: [guardianId], references: [id])
 
   enrollments Enrollment[]
+  attendance  Attendance[]
 }
 
 model SchoolClass {
@@ -144,8 +147,10 @@ model Section {
   classTeacherId String?
   classTeacher   Teacher?    @relation("ClassTeacher", fields: [classTeacherId], references: [id])
 
-  enrollments Enrollment[]
-  subjects    SectionSubject[]
+  enrollments  Enrollment[]
+  subjects     SectionSubject[]
+  routineSlots RoutineSlot[]
+  attendance   Attendance[]
 
   @@unique([classId, name])
 }
@@ -157,7 +162,8 @@ model Subject {
   name          String
   code          String
 
-  sections SectionSubject[]
+  sections     SectionSubject[]
+  routineSlots RoutineSlot[]
 
   @@unique([institutionId, code])
 }
@@ -293,4 +299,72 @@ model Inquiry {
   createdAt     DateTime      @default(now())
 
   @@index([institutionId, status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 — routine, academic calendar, attendance
+
+// dayOfWeek: 0 = Sunday … 6 = Saturday (JS getUTCDay). Times are "HH:MM" local.
+model RoutineSlot {
+  id        String   @id @default(cuid())
+  sectionId String
+  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  dayOfWeek Int
+  periodNo  Int
+  startTime String
+  endTime   String
+  subjectId String?
+  subject   Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  teacherId String?
+  teacher   Teacher? @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  room      String?
+
+  @@unique([sectionId, dayOfWeek, periodNo])
+  @@index([teacherId, dayOfWeek])
+}
+
+enum CalendarEventType {
+  HOLIDAY
+  EXAM
+  EVENT
+  MEETING
+  OTHER
+}
+
+model CalendarEvent {
+  id             String            @id @default(cuid())
+  academicYearId String
+  academicYear   AcademicYear      @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  type           CalendarEventType @default(EVENT)
+  startsOn       DateTime          @db.Date
+  endsOn         DateTime          @db.Date
+  isPublic       Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+
+  @@index([academicYearId, startsOn])
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+}
+
+model Attendance {
+  id         String           @id @default(cuid())
+  studentId  String
+  student    Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  sectionId  String
+  section    Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  date       DateTime         @db.Date
+  status     AttendanceStatus
+  remark     String?
+  markedById String?
+  updatedAt  DateTime         @updatedAt
+
+  @@unique([studentId, date])
+  @@index([sectionId, date])
 }

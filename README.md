@@ -74,6 +74,61 @@ Roles: SUPER_ADMIN, HEADMASTER. Everyone else `403`, no token `401`.
 | PATCH | `/api/admin/inquiries/:id` | `{ status?, note? }` → `{ inquiry }` |
 | DELETE | `/api/admin/inquiries/:id` | → `204` |
 
+### Academics (phase 3)
+
+`staff` = SUPER_ADMIN, HEADMASTER, TEACHER, ACCOUNTANT. `manage` = SUPER_ADMIN, HEADMASTER (`academics.manage`).
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/academics/years` | signed in | → `{ years: [{ id, name, startsOn, endsOn, isCurrent }] }` |
+| POST | `/api/academics/years` | manage | `{ name, startsOn, endsOn, isCurrent=false }` → `201 { year }` |
+| GET | `/api/academics/classes` | staff | → `{ classes: [{ id, name, level, sections: [{ id, name, room, classTeacher: { id, name } \| null }] }] }` |
+| POST | `/api/academics/classes` | manage | `{ name, level }` → `201 { class }` |
+| POST | `/api/academics/classes/:id/sections` | manage | `{ name, room?, classTeacherId? }` → `201 { section }` |
+| GET | `/api/academics/sections/:id` | staff | → `{ section: { id, name, room, class: { id, name, level }, classTeacher, subjects: [{ subjectId, code, name, teacher: { id, name } \| null }] } }` |
+| PATCH | `/api/academics/sections/:id` | manage | `{ name?, room?, classTeacherId? }` → `{ section }` (a new class teacher gets class-teacher rights on next login) |
+| PUT | `/api/academics/sections/:id/subjects` | manage | `{ subjects: [{ subjectId, teacherId? }] }` → `{ ok }` (replaces assignments) |
+| GET | `/api/academics/sections/:id/students` | SUPER_ADMIN, HEADMASTER, ACCOUNTANT, TEACHER of that section | → `{ students: [{ studentId, studentNo, name, roll }] }` (current year) |
+| GET | `/api/academics/subjects` | signed in | → `{ subjects: [{ id, name, code }] }` |
+| POST | `/api/academics/subjects` | manage | `{ name, code }` → `201 { subject }` |
+| GET | `/api/academics/teachers` | staff | → `{ teachers: [{ id, name, designation }] }` |
+
+### Class routine (phase 3)
+
+`dayOfWeek`: 0 = Sunday … 6 = Saturday. Times `"HH:MM"`.
+Slot shape: `{ id, dayOfWeek, periodNo, startTime, endTime, room, subject: { id, code, name } | null, teacher: { id, name } | null, section: { id, name, className } }`.
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/routine/sections/:id` | staff; STUDENT own section; GUARDIAN child's section | → `{ section: { id, name, className, room }, slots: Slot[] }` |
+| GET | `/api/routine/me` | TEACHER → `{ slots }` (own timetable, all sections) · STUDENT → `{ section, slots }` · GUARDIAN → `{ children: [{ studentId, section, slots }] }` | others `403` |
+| PUT | `/api/routine/sections/:id` | manage | `{ slots: [{ dayOfWeek, periodNo, startTime, endTime, subjectId?, teacherId?, room? }] }` → same as GET (replaces the week). `400 duplicate_period`, `400 overlapping_periods`, `409 teacher_conflict { conflicts: [{ teacherId, dayOfWeek, periodNo, busyIn, busyTime }] }` |
+
+### Academic calendar (phase 3)
+
+Event shape: `{ id, title, description, type: HOLIDAY|EXAM|EVENT|MEETING|OTHER, startsOn, endsOn, isPublic }` (dates `YYYY-MM-DD`).
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/public/calendar?year=2027&type=` | public | → `{ year: { id, name, startsOn, endsOn }, events: Event[] }` (public events; default = current year) |
+| GET | `/api/calendar?year=&type=` | signed in | same, including non-public events |
+| POST | `/api/calendar` | manage | `{ title, description?, type="EVENT", startsOn, endsOn?=startsOn, isPublic=true, academicYearId?=current }` → `201 { event }` |
+| PATCH | `/api/calendar/:id` | manage | partial → `{ event }` |
+| DELETE | `/api/calendar/:id` | manage | → `204` |
+
+### Attendance (phase 3)
+
+Statuses: `PRESENT`, `ABSENT`, `LATE`, `LEAVE`. `percent` = (present + late) / marked days.
+Summary shape: `{ present, absent, late, leave, total, percent }`.
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/attendance/sections/:id?date=YYYY-MM-DD` | SUPER_ADMIN, HEADMASTER, TEACHER who teaches in / is class teacher of the section | → `{ date, holiday, students: [{ studentId, studentNo, name, roll, status \| null, remark }] }` (default date = today, Asia/Dhaka) |
+| PUT | `/api/attendance/sections/:id` | same | `{ date, records: [{ studentId, status, remark? }] }` → `{ date, saved }` (upsert). `400 future_date`, `400 student_not_in_section`, `409 holiday` |
+| GET | `/api/attendance/sections/:id/report?from&to` | SUPER_ADMIN, HEADMASTER, class teacher of the section | → `{ from, to, daysMarked, students: [{ studentId, studentNo, name, roll, ...Summary }] }` (default range = current academic year) |
+| GET | `/api/attendance/me?from&to` | STUDENT | → `{ studentId, from, to, summary: Summary, records: [{ date, status, remark }] }` |
+| GET | `/api/attendance/students/:studentId?from&to` | GUARDIAN (own child), class teacher, SUPER_ADMIN, HEADMASTER, the student | same as `/me` |
+
 ## Workflow
 
 Push to `dev` → GitHub Actions (typecheck, tests on a fresh Postgres, build, smoke test) →

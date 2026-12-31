@@ -200,7 +200,7 @@ crud({
 
 // ---- Inquiries (submitted from the public form) -----------------------------
 adminWebsiteRouter.get("/inquiries", manage, async (req, res) => {
-  const status = z.enum(["NEW", "READ", "RESOLVED"]).optional().parse(req.query.status || undefined);
+  const status = parse(z.enum(["NEW", "READ", "RESOLVED"]).optional(), req.query.status || undefined);
   const where = { institutionId: await institutionId(), ...(status ? { status } : {}) };
   const { skip, take, page, pageSize } = paging(req.query);
   const [total, items] = await Promise.all([
