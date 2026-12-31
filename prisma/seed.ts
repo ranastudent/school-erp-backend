@@ -140,6 +140,7 @@ async function main() {
   await seedRoutineAndCalendar(nine.id, year.id);
   await seedFees(institutionId, year.id, year.name, nine.classId);
   await seedExam(year.id, nine.id);
+  await seedPhase6(institutionId, nine.classId);
 
   console.log("Seed complete");
 }
@@ -351,6 +352,33 @@ async function seedExam(academicYearId: string, sectionId: string) {
   await prisma.examSection.create({
     data: { examId: exam.id, sectionId, status: "PUBLISHED", verifiedAt: new Date(), publishedAt: new Date(), publishedById: hm?.id },
   });
+}
+
+// ---- Phase 6: targeted notices and a sample leave application ---------------
+async function seedPhase6(institutionId: string, nineClassId: string) {
+  const targeted = [
+    { title: "৯ম শ্রেণির অভিভাবক সভা", body: "শনিবার সকাল ১০টায় ৯ম শ্রেণির অভিভাবক সভা অনুষ্ঠিত হবে।", audience: [Role.STUDENT, Role.GUARDIAN], classId: nineClassId },
+    { title: "শিক্ষক সভা", body: "বৃহস্পতিবার ছুটির পর সকল শিক্ষকের সভা।", audience: [Role.TEACHER, Role.HEADMASTER], classId: null },
+  ];
+  for (const n of targeted) {
+    const exists = await prisma.notice.findFirst({ where: { institutionId, title: n.title } });
+    if (!exists) await prisma.notice.create({ data: { institutionId, ...n, isPublic: false } });
+  }
+
+  const t2 = await prisma.user.findUnique({ where: { username: "teacher2" } });
+  if (t2 && (await prisma.leaveApplication.count({ where: { applicantId: t2.id } })) === 0) {
+    await prisma.leaveApplication.create({
+      data: {
+        applicantId: t2.id,
+        applicantRole: Role.TEACHER,
+        type: "CASUAL",
+        fromDate: new Date("2027-01-20"),
+        toDate: new Date("2027-01-21"),
+        days: 2,
+        reason: "পারিবারিক অনুষ্ঠান",
+      },
+    });
+  }
 }
 
 main()

@@ -138,7 +138,7 @@ attendanceRouter.get("/sections/:id/report", async (req, res) => {
   });
 });
 
-async function studentRecords(studentId: string, q: Record<string, unknown>) {
+export async function studentRecords(studentId: string, q: Record<string, unknown>) {
   const { from, to } = await yearRange(q);
   const rows = await prisma.attendance.findMany({
     where: { studentId, date: { gte: from, lte: to } },

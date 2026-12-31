@@ -447,18 +447,17 @@ examsRouter.get("/:examId/marksheet/:studentId", async (req, res) => {
 });
 
 /** Exams for a student with availability flags, so the UI can show lock state. */
-examsRouter.get("/students/:studentId/overview", async (req, res) => {
-  const st = await resolveStudent(req);
-  const { due } = await studentDue(st.id);
+export async function examOverview(studentId: string) {
+  const { due } = await studentDue(studentId);
   const year = await currentYear();
-  const e = await prisma.enrollment.findUnique({ where: { studentId_academicYearId: { studentId: st.id, academicYearId: year.id } } });
+  const e = await prisma.enrollment.findUnique({ where: { studentId_academicYearId: { studentId, academicYearId: year.id } } });
   const exams = await prisma.exam.findMany({ where: { academicYearId: year.id }, orderBy: { startsOn: "asc" } });
   const statuses = e
     ? await prisma.examSection.findMany({ where: { sectionId: e.sectionId, examId: { in: exams.map((x) => x.id) } } })
     : [];
   const by = new Map(statuses.map((x) => [x.examId, x.status]));
-  res.json({
-    studentId: st.id,
+  return {
+    studentId,
     due,
     locked: due > 0,
     exams: exams.map((x) => ({
@@ -467,5 +466,10 @@ examsRouter.get("/students/:studentId/overview", async (req, res) => {
       admitCardAvailable: due === 0 && !!e,
       marksheetAvailable: due === 0 && by.get(x.id) === "PUBLISHED",
     })),
-  });
+  };
+}
+
+examsRouter.get("/students/:studentId/overview", async (req, res) => {
+  const st = await resolveStudent(req);
+  res.json(await examOverview(st.id));
 });

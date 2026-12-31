@@ -31,7 +31,7 @@ authRouter.post("/login", async (req, res) => {
   res.json({
     token,
     expiresIn: TOKEN_TTL_SEC,
-    user: { id: user.id, name: user.name, role, classTeacher, home: ROLE_HOME[role] },
+    user: { id: user.id, name: user.name, role, classTeacher, home: ROLE_HOME[role], mustChangePwd: user.mustChangePwd },
   });
 });
 
@@ -43,4 +43,27 @@ authRouter.get("/me", requireAuth, async (req, res) => {
   });
   if (!user) return res.status(401).json({ error: "unauthenticated" });
   res.json({ user: { ...user, classTeacher: Boolean(s.classTeacher) } });
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8).max(128),
+});
+
+authRouter.post("/change-password", requireAuth, async (req, res) => {
+  const parsed = changePasswordSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  const { currentPassword, newPassword } = parsed.data;
+  const user = await prisma.user.findUnique({ where: { id: req.session!.uid } });
+  if (!user || !user.isActive) return res.status(401).json({ error: "unauthenticated" });
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    return res.status(400).json({ error: "invalid_current_password" });
+  }
+  if (currentPassword === newPassword) return res.status(400).json({ error: "same_password" });
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePwd: false },
+  });
+  await audit(user.id, "auth.change_password");
+  res.json({ ok: true });
 });

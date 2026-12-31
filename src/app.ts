@@ -14,6 +14,9 @@ import { calendarRouter, publicCalendarRouter } from "./routes/calendar.js";
 import { attendanceRouter } from "./routes/attendance.js";
 import { feesRouter } from "./routes/fees.js";
 import { examsRouter } from "./routes/exams.js";
+import { leavesRouter } from "./routes/leaves.js";
+import { noticesRouter } from "./routes/notices.js";
+import { guardianRouter } from "./routes/guardian.js";
 
 export function createApp() {
   const app = express();
@@ -46,6 +49,9 @@ export function createApp() {
   app.use("/api/attendance", attendanceRouter);
   app.use("/api/fees", feesRouter);
   app.use("/api/exams", examsRouter);
+  app.use("/api/leaves", leavesRouter);
+  app.use("/api/notices", noticesRouter);
+  app.use("/api/guardian", guardianRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/dashboard", dashboardRouter);
 

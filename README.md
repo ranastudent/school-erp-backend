@@ -197,6 +197,54 @@ GPA = average subject point (2 decimals). Any F or absent → GPA 0.00, grade F.
 | GET | `/api/exams/:examId/marksheet/:studentId` | per-student access · **dues-locked** | → `{ marksheet: { institution, exam, student, subjects: [...], totalMarks, fullTotal, gpa, grade, passed, position, sectionSize, publishedAt } }` · `404 result_not_published` |
 | GET | `/api/exams/students/:studentId/overview` | per-student access | → `{ studentId, due, locked, exams: [{ ...exam, resultPublished, admitCardAvailable, marksheetAvailable }] }` (never locked; use it to show the lock banner) |
 
+### Leave applications (phase 6)
+
+Types: `SICK`, `CASUAL`, `FAMILY`, `OTHER`. Status: `PENDING` → `APPROVED` / `REJECTED`, or `CANCELLED` by the applicant.
+Leave shape: `{ id, type, fromDate, toDate, days, reason, status, applicant: { id, name, role }, student: { id, studentNo, name } | null, sectionId, decidedBy, decidedAt, decisionNote, createdAt }`.
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| POST | `/api/leaves` | TEACHER, STUDENT, GUARDIAN | `{ type="OTHER", fromDate, toDate, reason, studentId? }` (GUARDIAN must send own child's `studentId`) → `201 { leave }` · `400 invalid_range`, `400 too_long` (> 60 days), `409 overlapping_leave` |
+| GET | `/api/leaves/mine` | signed in | → `{ items: Leave[] }` (student: leaves for them, incl. those filed by guardian; guardian: own + children's) |
+| GET | `/api/leaves?status=&kind=staff\|student` | HEADMASTER (all); class teacher (student leaves of own sections) | → `{ items: Leave[] }` |
+| POST | `/api/leaves/:id/approve` | same scope as above | `{ note? }` → `{ leave }` · `403 cannot_decide_own`, `409 already_decided` |
+| POST | `/api/leaves/:id/reject` | same scope as above | `{ note? }` → `{ leave }` |
+| POST | `/api/leaves/:id/cancel` | the applicant | → `{ leave }` (only while `PENDING`) |
+
+### Notices feed (phase 6)
+
+Notices are created at `/api/admin/notices` (SUPER_ADMIN, HEADMASTER) with `audience: Role[]` (empty = every role) and
+`classId` (null = every class); `isPublic` also shows it on the website. The feed shows a notice when the user's role is in
+`audience` (or it is empty) and, for STUDENT/GUARDIAN, when `classId` is null or the (child's) current class. Staff see every class.
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/notices` | signed in | *paged* → `{ notices: [{ id, title, body, pinned, isPublic, audience, classId, className, attachmentUrl, publishedAt, expiresAt }], total, page, pageSize }` |
+| GET | `/api/notices/:id` | signed in | → `{ notice }` · 404 if not targeted at this user |
+
+### Guardian portal (phase 6)
+
+All routes: GUARDIAN only. A child id that is not the guardian's own child → `403`.
+
+| Method | Path | Response |
+| --- | --- | --- |
+| GET | `/api/guardian/children` | `{ children: Child[] }` where Child = `{ id, name, studentNo, dob, gender, className, section, sectionId, roll, academicYear, classTeacher: { name, phone } \| null, due, attendance: Summary }` |
+| GET | `/api/guardian/children/:id` | `{ child: Child }` |
+| GET | `/api/guardian/children/:id/attendance?from&to` | same as `/api/attendance/me` |
+| GET | `/api/guardian/children/:id/fees` | Statement (see Fees) |
+| GET | `/api/guardian/children/:id/results` | same as `/api/exams/students/:id/overview` (`locked`, `due`, exams with availability) |
+| GET | `/api/guardian/children/:id/routine` | `{ section, slots }` |
+
+Admit card / marksheet for a child: `/api/exams/:examId/admit-card/:childId` and `/api/exams/:examId/marksheet/:childId` (dues-locked).
+
+### Account (phase 6)
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| POST | `/api/auth/change-password` | signed in | `{ currentPassword, newPassword }` (8–128 chars) → `{ ok }` · `400 invalid_current_password`, `400 same_password`, `400 invalid_input`. Clears `mustChangePwd`; existing tokens stay valid until they expire. |
+
+`POST /api/auth/login` also returns `user.mustChangePwd`.
+
 ## Workflow
 
 Push to `dev` → GitHub Actions (typecheck, tests on a fresh Postgres, build, smoke test) →
@@ -213,3 +261,11 @@ npm run dev                 # http://localhost:4000
 
 Demo accounts (password = `SEED_DEMO_PASSWORD`): `admin`, `headmaster`, `accountant`,
 `teacher1` (class teacher of Class 9-A), `teacher2`, `student1`, `student2`, `guardian1`.
+
+Seeded demo data (idempotent, created only when missing):
+- Class 9-A: `teacher1` teaches BAN + MATH and is class teacher; `teacher2` teaches ENG + SCI. Weekly routine (Sat–Thu, 4 periods).
+- 2027 academic calendar with holidays and exam weeks; website notices, results summary, admission and gallery.
+- Fees: heads ADM/TUI/EXM, structure for every class; "January 2027 tuition" invoice for both students —
+  **student1 has paid, student2 still owes**, so student2's admit card / marksheet return `403 dues_pending` until paid.
+- Exam "Half Yearly 2027" with marks for 9-A, already `PUBLISHED`.
+- Targeted notices (Class 9 students/guardians; teachers) and one pending teacher leave.

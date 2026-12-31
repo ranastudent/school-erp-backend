@@ -89,6 +89,9 @@ model User {
   guardian  Guardian?
   auditLogs AuditLog[]
 
+  leaveApplications LeaveApplication[] @relation("LeaveApplicant")
+  leavesDecided     LeaveApplication[] @relation("LeaveDecidedBy")
+
   paymentsReceived Payment[] @relation("PaymentReceivedBy")
   waiversRequested Waiver[]  @relation("WaiverRequestedBy")
   waiversDecided   Waiver[]  @relation("WaiverDecidedBy")
@@ -136,6 +139,7 @@ model Student {
   payments    Payment[]
   waivers     Waiver[]
   marks       Mark[]
+  leaves      LeaveApplication[]
 }
 
 model SchoolClass {
@@ -570,4 +574,46 @@ model Mark {
 
   @@unique([examId, studentId, subjectId])
   @@index([examId, sectionId])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6 — leave applications
+
+enum LeaveType {
+  SICK
+  CASUAL
+  FAMILY
+  OTHER
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// A teacher applies for themself; a student (or their guardian) for the student.
+model LeaveApplication {
+  id            String      @id @default(cuid())
+  applicantId   String
+  applicant     User        @relation("LeaveApplicant", fields: [applicantId], references: [id], onDelete: Cascade)
+  applicantRole Role
+  studentId     String? // set for student leave
+  student       Student?    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  sectionId     String? // student's section when applying (for class-teacher review)
+  type          LeaveType   @default(OTHER)
+  fromDate      DateTime    @db.Date
+  toDate        DateTime    @db.Date
+  days          Int
+  reason        String
+  status        LeaveStatus @default(PENDING)
+  decidedById   String?
+  decidedBy     User?       @relation("LeaveDecidedBy", fields: [decidedById], references: [id])
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime    @default(now())
+
+  @@index([status, createdAt])
+  @@index([sectionId, status])
 }

@@ -31,7 +31,7 @@ const view = (s: SlotRow) => ({
   section: { id: s.section.id, name: s.section.name, className: s.section.schoolClass.name },
 });
 
-async function sectionRoutine(sectionId: string) {
+export async function sectionRoutine(sectionId: string) {
   const section = await prisma.section.findUnique({ where: { id: sectionId }, include: { schoolClass: true } });
   if (!section) throw new HttpError(404, "section_not_found");
   return {
