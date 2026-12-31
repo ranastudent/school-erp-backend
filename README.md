@@ -245,6 +245,30 @@ Admit card / marksheet for a child: `/api/exams/:examId/admit-card/:childId` and
 
 `POST /api/auth/login` also returns `user.mustChangePwd`.
 
+### AI support assistant
+
+The assistant answers in Bangla, English or Banglish from **live ERP data**, with the same access rules as the API.
+Understanding: Gemini when `GEMINI_API_KEY` is set (models in `GEMINI_MODELS`, default
+`gemini-3.5-flash-lite,gemini-3.1-flash-lite`; daily cap `AI_DAILY_LIMIT`, default 300), otherwise — or when the AI is busy,
+over the cap or wrong — a built-in keyword engine. **Privacy:** the model only sees the user's own words (emails, phones,
+long numbers masked) and public school text. Personal records (dues, attendance, marks…) are never sent to it: code writes
+those answers. Free-form public answers must quote a public passage; code checks every quote and every 3+ digit number,
+otherwise a person takes over. Message text is not stored; `AssistantLog` keeps only topic, engine and handover.
+
+Reply shape:
+`{ reply: { text, topic, engine: "gemini"|"rules", handover, cards: Card[], sources: [{ label, href? }], suggestions: string[] } }`.
+Card types: `{ type: "table", title, rows: [label, value][] }`, `{ type: "list", title, items: string[] }`,
+`{ type: "link", label, href }`, `{ type: "inquiry_form", prefill: { subject, message } }` (submit to `POST /api/public/inquiries`).
+
+| Method | Path | Roles | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/assistant/status` | public | → `{ engine }` |
+| POST | `/api/assistant/public/chat` | public (30 / 10 min / IP) | `{ message (1–1000), history?: [{ role: "user"\|"assistant", text }] (max 12) }` → `{ reply }` |
+| POST | `/api/assistant/chat` | signed in (60 / 10 min / user) | `{ message, history?, studentId? }` → `{ reply }` |
+
+Step 1 (website) topics: greeting, admission, fees (class fee structure), holidays, calendar, exams, notices, contact,
+about, teachers, classes, results summary, gallery, "talk to a person" → inquiry form.
+
 ## Workflow
 
 Push to `dev` → GitHub Actions (typecheck, tests on a fresh Postgres, build, smoke test) →

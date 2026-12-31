@@ -7,7 +7,7 @@ const hits = new Map<string, { count: number; resetAt: number }>();
 export function rateLimit(opts: { windowMs: number; max: number; key: string }) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (process.env.NODE_ENV === "test" || process.env.DISABLE_RATE_LIMIT === "1") return next();
-    const k = `${opts.key}:${req.ip}`;
+    const k = `${opts.key}:${req.session?.uid ?? req.ip}`;
     const now = Date.now();
     const h = hits.get(k);
     if (!h || h.resetAt < now) {

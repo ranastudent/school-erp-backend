@@ -17,6 +17,7 @@ import { examsRouter } from "./routes/exams.js";
 import { leavesRouter } from "./routes/leaves.js";
 import { noticesRouter } from "./routes/notices.js";
 import { guardianRouter } from "./routes/guardian.js";
+import { assistantRouter } from "./routes/assistant.js";
 
 export function createApp() {
   const app = express();
@@ -52,6 +53,7 @@ export function createApp() {
   app.use("/api/leaves", leavesRouter);
   app.use("/api/notices", noticesRouter);
   app.use("/api/guardian", guardianRouter);
+  app.use("/api/assistant", assistantRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/dashboard", dashboardRouter);
 

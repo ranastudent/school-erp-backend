@@ -617,3 +617,20 @@ model LeaveApplication {
   @@index([status, createdAt])
   @@index([sectionId, status])
 }
+
+// ---------------------------------------------------------------------------
+// AI support assistant. Message text is NOT stored (privacy): only what was
+// asked about, which engine answered, and whether a person had to take over.
+
+model AssistantLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  role      Role?
+  topic     String
+  engine    String // "gemini" | "rules"
+  handover  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([engine, createdAt])
+}
