@@ -2,6 +2,7 @@
 // Demo password comes from SEED_DEMO_PASSWORD (see .env.example).
 import { PrismaClient, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { DEMO_ACCOUNTS, DEMO_PASSWORD, demoEnabled } from "../src/lib/demo.js";
 
 const prisma = new PrismaClient();
 
@@ -141,6 +142,7 @@ async function main() {
   await seedFees(institutionId, year.id, year.name, nine.classId);
   await seedExam(year.id, nine.id);
   await seedPhase6(institutionId, nine.classId);
+  if (demoEnabled()) await seedDemoAccounts(institutionId, year.id, year.name);
 
   console.log("Seed complete");
 }
@@ -376,6 +378,128 @@ async function seedPhase6(institutionId: string, nineClassId: string) {
         toDate: new Date("2027-01-21"),
         days: 2,
         reason: "পারিবারিক অনুষ্ঠান",
+      },
+    });
+  }
+}
+
+// ---- Public demo accounts (one per role, shared password on the login page) ----
+// Their own small world in Class 8-A so visitors' clicks never touch the 9-A data.
+// Passwords are reset to DEMO_PASSWORD on every run.
+async function seedDemoAccounts(institutionId: string, academicYearId: string, yearName: string) {
+  const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const users: Record<string, { id: string }> = {};
+  const specs = [...DEMO_ACCOUNTS, { username: "demo.student2", role: "STUDENT", name: "সুমাইয়া আক্তার" } as const];
+  for (const a of specs) {
+    users[a.username] = await prisma.user.upsert({
+      where: { username: a.username },
+      update: { passwordHash: hash, isDemo: true, isActive: true, mustChangePwd: false },
+      create: { institutionId, username: a.username, name: a.name, role: a.role as Role, passwordHash: hash, isDemo: true },
+    });
+  }
+
+  const teacher = await prisma.teacher.upsert({
+    where: { userId: users["demo.teacher"].id },
+    update: {},
+    create: { userId: users["demo.teacher"].id, designation: "সহকারী শিক্ষক", qualification: "বিএসসি (বিজ্ঞান)", experienceYrs: 4, showOnWebsite: false },
+  });
+  const eight = await prisma.section.findFirstOrThrow({ where: { name: "A", schoolClass: { institutionId, name: "Class 8" } } });
+  if (!eight.classTeacherId) await prisma.section.update({ where: { id: eight.id }, data: { classTeacherId: teacher.id } });
+  const subjects = await prisma.subject.findMany({ where: { institutionId }, orderBy: { code: "asc" } });
+  for (const sub of subjects) {
+    await prisma.sectionSubject.upsert({
+      where: { sectionId_subjectId: { sectionId: eight.id, subjectId: sub.id } },
+      update: {},
+      create: { sectionId: eight.id, subjectId: sub.id, teacherId: teacher.id },
+    });
+  }
+
+  const guardian = await prisma.guardian.upsert({
+    where: { userId: users["demo.guardian"].id },
+    update: {},
+    create: { userId: users["demo.guardian"].id, relation: "Mother" },
+  });
+  const kids = [
+    { username: "demo.student", no: "S2027101", roll: 1 },
+    { username: "demo.student2", no: "S2027102", roll: 2 },
+  ];
+  const studentIds: string[] = [];
+  for (const k of kids) {
+    const st = await prisma.student.upsert({
+      where: { userId: users[k.username].id },
+      update: {},
+      create: { userId: users[k.username].id, studentNo: k.no, guardianId: guardian.id },
+    });
+    studentIds.push(st.id);
+    const taken = await prisma.enrollment.findFirst({ where: { sectionId: eight.id, academicYearId, roll: k.roll, NOT: { studentId: st.id } } });
+    await prisma.enrollment.upsert({
+      where: { studentId_academicYearId: { studentId: st.id, academicYearId } },
+      update: {},
+      create: { studentId: st.id, sectionId: eight.id, academicYearId, roll: taken ? 100 + k.roll : k.roll },
+    });
+  }
+
+  await seedRoutineAndCalendar(eight.id, academicYearId);
+
+  // January tuition: demo.student has paid, demo.student2 still owes it (dues lock demo).
+  const tui = await prisma.feeHead.findUniqueOrThrow({ where: { institutionId_code: { institutionId, code: "TUI" } } });
+  const fs = await prisma.feeStructure.findUniqueOrThrow({
+    where: { academicYearId_classId_feeHeadId: { academicYearId, classId: eight.classId, feeHeadId: tui.id } },
+  });
+  const next = async (prefix: string) => {
+    const key = `${prefix}-${yearName}`;
+    const c = await prisma.counter.upsert({ where: { key }, update: { value: { increment: 1 } }, create: { key, value: 1 } });
+    return `${key}-${String(c.value).padStart(5, "0")}`;
+  };
+  const title = "January 2027 tuition";
+  for (const [i, studentId] of studentIds.entries()) {
+    if (await prisma.invoice.findUnique({ where: { studentId_title: { studentId, title } } })) continue;
+    const inv = await prisma.invoice.create({
+      data: {
+        invoiceNo: await next("INV"),
+        studentId,
+        academicYearId,
+        title,
+        dueOn: new Date("2027-01-15"),
+        amount: fs.amount,
+        items: { create: [{ feeHeadId: tui.id, description: "মাসিক বেতন (জানুয়ারি)", amount: fs.amount }] },
+      },
+    });
+    if (i === 0) {
+      await prisma.payment.create({
+        data: { receiptNo: await next("RCP"), invoiceId: inv.id, studentId, amount: inv.amount, method: "BKASH", receivedById: users["demo.accountant"].id },
+      });
+    }
+  }
+
+  await seedExam(academicYearId, eight.id); // published Half Yearly result for 8-A
+
+  // Something waiting in the demo teacher's approvals and inbox.
+  if (!(await prisma.leaveApplication.count({ where: { studentId: studentIds[1] } }))) {
+    await prisma.leaveApplication.create({
+      data: {
+        applicantId: users["demo.guardian"].id,
+        applicantRole: Role.GUARDIAN,
+        studentId: studentIds[1],
+        sectionId: eight.id,
+        type: "SICK",
+        fromDate: new Date("2027-01-24"),
+        toDate: new Date("2027-01-25"),
+        days: 2,
+        reason: "জ্বর",
+      },
+    });
+  }
+  if (!(await prisma.supportTicket.count({ where: { userId: users["demo.guardian"].id } }))) {
+    await prisma.supportTicket.create({
+      data: {
+        userId: users["demo.guardian"].id,
+        role: Role.GUARDIAN,
+        studentId: studentIds[0],
+        sectionId: eight.id,
+        category: "ACADEMIC",
+        subject: "সহায়কের মাধ্যমে প্রশ্ন",
+        message: "বিজ্ঞান মেলায় অংশ নিতে কী করতে হবে?",
       },
     });
   }

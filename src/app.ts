@@ -18,6 +18,7 @@ import { leavesRouter } from "./routes/leaves.js";
 import { noticesRouter } from "./routes/notices.js";
 import { guardianRouter } from "./routes/guardian.js";
 import { assistantRouter } from "./routes/assistant.js";
+import { demoGuard } from "./lib/demo.js";
 
 export function createApp() {
   const app = express();
@@ -30,6 +31,7 @@ export function createApp() {
     .map((s) => s.trim())
     .filter(Boolean);
   app.use(cors({ origin: origins.length ? origins : false }));
+  app.use(demoGuard); // public demo accounts may only do a few safe writes
 
   app.get("/api/health", async (_req, res) => {
     try {

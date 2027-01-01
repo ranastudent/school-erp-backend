@@ -5,8 +5,14 @@ import { z } from "zod";
 import { prisma } from "../lib/db.js";
 import { institutionId, paging, parse } from "../lib/http.js";
 import { rateLimit } from "../middleware/rate-limit.js";
+import { demoAccountsPublic } from "../lib/demo.js";
 
 export const publicRouter = Router();
+
+/** Shared demo logins for visitors (recruiters) to try every role; [] when turned off. */
+publicRouter.get("/demo-accounts", (_req, res) => {
+  res.json(demoAccountsPublic());
+});
 
 const institutionPublic = {
   name: true,

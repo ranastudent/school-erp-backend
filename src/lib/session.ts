@@ -10,6 +10,7 @@ export type SessionPayload = {
   role: AppRole;
   name: string;
   classTeacher?: boolean;
+  demo?: boolean; // public demo account (see src/lib/demo.ts)
 };
 
 function secretKey(): Uint8Array {
@@ -41,6 +42,7 @@ export async function verifySession(token: string | undefined): Promise<SessionP
       role: payload.role as AppRole,
       name: String(payload.name ?? ""),
       classTeacher: Boolean(payload.classTeacher),
+      ...(payload.demo ? { demo: true } : {}),
     };
   } catch {
     return null;

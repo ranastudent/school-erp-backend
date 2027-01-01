@@ -82,6 +82,7 @@ model User {
   email         String?
   isActive      Boolean     @default(true)
   mustChangePwd Boolean     @default(false)
+  isDemo        Boolean     @default(false) // public demo account: shared password, read-mostly
   createdAt     DateTime    @default(now())
 
   teacher   Teacher?

@@ -291,6 +291,27 @@ those roles (a teacher asking about collection gets no money figures).
 Step 1 (website) topics: greeting, admission, fees (class fee structure), holidays, calendar, exams, notices, contact,
 about, teachers, classes, results summary, gallery, "talk to a person" → inquiry form.
 
+## Public demo accounts
+
+So anyone (e.g. a recruiter) can try every role without personal details, the seed creates one account per role with
+one shared password (default `demo1234`, env `DEMO_PASSWORD`), listed by `GET /api/public/demo-accounts` and shown on
+the login page:
+
+| Username | Role | Demo data |
+|---|---|---|
+| `demo.admin` | SUPER_ADMIN | everything |
+| `demo.headmaster` | HEADMASTER | approvals, attendance, results |
+| `demo.teacher` | TEACHER | class teacher of Class 8-A, teaches all its subjects |
+| `demo.accountant` | ACCOUNTANT | collection and dues |
+| `demo.student` | STUDENT | রাহিম হাসান, 8-A, January paid, Half Yearly result published |
+| `demo.guardian` | GUARDIAN | রাহিম and সুমাইয়া (`demo.student2`, owes January → dues lock), a pending leave, an open question |
+
+Demo users are `User.isDemo`; their token carries `demo: true`. `demoGuard` (`src/lib/demo.ts`) lets them read what their
+role can read but allows only these writes: assistant chat, support tickets (ask / reply / close), leave apply /
+approve / reject / cancel, attendance marking. Anything else → 403 `{ "error": "demo_read_only" }` (no password change,
+no payments, no website or user changes). The seed resets their password on every deploy. `DEMO_ACCOUNTS=off` hides the
+list and refuses demo logins. The shared password never opens a non-demo account.
+
 ## Workflow
 
 Push to `dev` → GitHub Actions (typecheck, tests on a fresh Postgres, build, smoke test) →
