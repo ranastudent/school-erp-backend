@@ -634,3 +634,39 @@ model AssistantLog {
   @@index([createdAt])
   @@index([engine, createdAt])
 }
+
+// Step 2 — a question the assistant could not answer, sent to a person.
+enum TicketStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+enum TicketCategory {
+  GENERAL
+  FEES
+  ACADEMIC
+  ATTENDANCE
+  LEAVE
+}
+
+model SupportTicket {
+  id          String         @id @default(cuid())
+  userId      String
+  role        Role
+  studentId   String? // the student it is about (student self / guardian's child)
+  sectionId   String? // that student's section when asked (class-teacher inbox)
+  category    TicketCategory @default(GENERAL)
+  subject     String
+  message     String
+  status      TicketStatus   @default(OPEN)
+  reply       String?
+  repliedById String?
+  repliedAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([sectionId, status])
+}

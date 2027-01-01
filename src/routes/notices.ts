@@ -13,7 +13,7 @@ import { requireAuth } from "../middleware/auth.js";
 export const noticesRouter = Router();
 noticesRouter.use(requireAuth);
 
-async function feedWhere(s: SessionPayload): Promise<Prisma.NoticeWhereInput> {
+export async function feedWhere(s: SessionPayload): Promise<Prisma.NoticeWhereInput> {
   const now = new Date();
   let classIds: string[] | null = null; // null = any class
   if (s.role === "STUDENT") {

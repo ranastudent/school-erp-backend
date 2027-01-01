@@ -18,7 +18,7 @@ examsRouter.use(requireAuth);
 
 type Exam = NonNullable<Awaited<ReturnType<typeof prisma.exam.findUnique>>>;
 
-const examView = (e: Exam) => ({
+export const examView = (e: Exam) => ({
   id: e.id,
   name: e.name,
   academicYearId: e.academicYearId,
@@ -293,7 +293,7 @@ examsRouter.post("/:examId/sections/:sectionId/return", requirePermission("resul
 });
 
 // ---- Results -------------------------------------------------------------------------
-async function tabulate(exam: Exam, sectionId: string) {
+export async function tabulate(exam: Exam, sectionId: string) {
   const [students, subjects, marks] = await Promise.all([
     roster(sectionId, exam.academicYearId),
     sectionSubjects(sectionId),
@@ -374,7 +374,7 @@ export async function assertNoDues(studentId: string) {
   if (due > 0) throw new HttpError(403, "dues_pending", { due });
 }
 
-async function studentInExam(exam: Exam, studentId: string) {
+export async function studentInExam(exam: Exam, studentId: string) {
   const e = await prisma.enrollment.findUnique({
     where: { studentId_academicYearId: { studentId, academicYearId: exam.academicYearId } },
     include: { section: { include: { schoolClass: true } }, academicYear: true, student: { include: { user: { select: { name: true } } } } },

@@ -265,6 +265,17 @@ Card types: `{ type: "table", title, rows: [label, value][] }`, `{ type: "list",
 | GET | `/api/assistant/status` | public | → `{ engine }` |
 | POST | `/api/assistant/public/chat` | public (30 / 10 min / IP) | `{ message (1–1000), history?: [{ role: "user"\|"assistant", text }] (max 12) }` → `{ reply }` |
 | POST | `/api/assistant/chat` | signed in (60 / 10 min / user) | `{ message, history?, studentId? }` → `{ reply }` |
+| POST | `/api/assistant/tickets` | signed in (20 / h) | `{ message (3–2000), subject?, category?: GENERAL\|FEES\|ACADEMIC\|ATTENDANCE\|LEAVE, studentId? }` → 201 `{ ticket }`. Student: always self; guardian: own child only (else 403) |
+| GET | `/api/assistant/tickets/mine` | signed in | → `{ items }` (own tickets with status and reply) |
+
+**Step 2 — students and guardians** (`src/assistant/personal.ts`). Signed-in students/guardians also get:
+dues (live statement, unpaid invoices, last receipt), attendance (year summary or a named day), routine (today/tomorrow/weekday),
+exams, admit card and result — **dues lock**: while a student owes anything the assistant explains the lock and the amount and
+never shows marks — notices for the user, leave apply (a `leave_form` card the user submits to `POST /api/leaves`; the assistant
+never submits), leave status, class teacher. A guardian gets every own child, or one child picked by `studentId` (checked against
+own children, a foreign id is ignored) or by name in the message. Anything else → `ticket_form` card
+(`{ type: "ticket_form", prefill: { subject, message, category, studentId? } }`). With Gemini on, only the masked question
+goes to the model for topic choice; every personal answer is built by code and never sent to the AI.
 
 Step 1 (website) topics: greeting, admission, fees (class fee structure), holidays, calendar, exams, notices, contact,
 about, teachers, classes, results summary, gallery, "talk to a person" → inquiry form.
