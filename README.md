@@ -432,6 +432,25 @@ Roles: SUPER_ADMIN, HEADMASTER. Everyone else `403`, no token `401`.
 | POST | `/api/academics/subjects` | manage | `{ name, code }` → `201 { subject }` |
 | GET | `/api/academics/teachers` | staff | → `{ teachers: [{ id, name, designation }] }` |
 
+### Online payment (SSLCommerz)
+
+A student or guardian pays an invoice online; SSLCommerz sends the browser back and also calls the IPN. Either
+callback makes the API ask SSLCommerz's **validation API** (server to server, with the store password); only a
+`VALID` answer with the same transaction id, amount and currency records a normal `Payment` with a receipt, so dues
+and the admit-card/result lock update at once. Recording is idempotent: the return and the IPN never make two
+receipts. The payment method is taken from the gateway's card type (bKash, Nagad, card, bank…).
+
+Switched on by `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` (sandbox unless `SSLCZ_LIVE=true`). Public demo
+accounts may pay in the sandbox; their payments are undone after 30 minutes so the demo keeps its dues.
+
+| Method | Path | Auth | Request → Response |
+| --- | --- | --- | --- |
+| GET | `/api/payments/online/config` | signed in | → `{ enabled, sandbox, gateway, minAmount, demoRevertMinutes }` |
+| POST | `/api/payments/online/init` | STUDENT own, GUARDIAN child | `{ invoiceId, amount? }` (default: the whole due) → `201 { tranId, url, sandbox }`; send the browser to `url` · `409 nothing_due`, `400 overpayment \| amount_too_small`, `503 online_payment_disabled` |
+| GET | `/api/payments/online/:tranId` | the payer's side or staff | → `{ payment: { tranId, status, amount, method, receiptNo, sandbox, isDemo, failReason, invoice } }` |
+| POST | `/api/payments/sslcommerz/return/:result` | gateway (form post) | `success \| fail \| cancel` → `303` to `<web app>/dashboard/fees?tran=…` |
+| POST | `/api/payments/sslcommerz/ipn` | gateway (form post) | → `{ ok: true }` |
+
 ### People: students, guardians, teachers
 
 SUPER_ADMIN and HEADMASTER (`users.manage`). New accounts get a random one-time password and must change it at first sign-in. Passwords appear **once**, in the response `credentials: [{ role, name, username, password }]`, and are stored only as bcrypt hashes. Usernames: students `s2027001` (= student number), teachers `t2027001`, guardians `g<phone>`. A guardian is matched by phone, so siblings share one guardian account.

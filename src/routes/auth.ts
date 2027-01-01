@@ -6,6 +6,7 @@ import { ROLE_HOME, type AppRole } from "../lib/rbac.js";
 import { signSession, TOKEN_TTL_SEC } from "../lib/session.js";
 import { audit, requireAuth } from "../middleware/auth.js";
 import { demoEnabled } from "../lib/demo.js";
+import { revertDemoPayments } from "./payments.js";
 
 export const authRouter = Router();
 
@@ -27,6 +28,7 @@ authRouter.post("/login", async (req, res) => {
 
   const role = user.role as AppRole;
   const classTeacher = (user.teacher?.classTeacherOf.length ?? 0) > 0;
+  if (user.isDemo) await revertDemoPayments().catch(() => undefined);
   const token = await signSession({ uid: user.id, role, name: user.name, classTeacher, ...(user.isDemo ? { demo: true } : {}) });
   await audit(user.id, "auth.login");
   res.json({

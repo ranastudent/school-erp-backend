@@ -444,6 +444,7 @@ model Invoice {
   items          InvoiceItem[]
   payments       Payment[]
   waivers        Waiver[]
+  onlinePayments OnlinePayment[]
 
   @@unique([studentId, title])
   @@index([academicYearId])
@@ -486,6 +487,40 @@ model Payment {
 
   @@index([studentId])
   @@index([paidOn])
+}
+
+enum OnlinePaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  CANCELLED
+  REVERTED // demo-account payment rolled back after a while
+}
+
+// A payment started online through a gateway (SSLCommerz). Becomes a Payment only after the
+// gateway's validation API confirms it.
+model OnlinePayment {
+  id            String              @id @default(cuid())
+  tranId        String              @unique
+  gateway       String              @default("SSLCOMMERZ")
+  invoiceId     String
+  invoice       Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  studentId     String
+  amount        Int
+  status        OnlinePaymentStatus @default(INITIATED)
+  initiatedById String
+  isDemo        Boolean             @default(false)
+  sandbox       Boolean             @default(true)
+  valId         String?
+  cardType      String?
+  bankTranId    String?
+  paymentId     String?             @unique
+  failReason    String?
+  createdAt     DateTime            @default(now())
+  completedAt   DateTime?
+
+  @@index([invoiceId])
+  @@index([studentId])
 }
 
 enum WaiverStatus {

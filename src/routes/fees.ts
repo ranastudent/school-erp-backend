@@ -21,7 +21,7 @@ const taka = z.number().int().positive().max(10_000_000);
 const METHODS = ["CASH", "BKASH", "NAGAD", "ROCKET", "BANK", "CARD", "OTHER"] as const;
 
 /** Staff with fees.view: any student. Student: self. Guardian: own child. Others 403. */
-async function assertFeeAccess(s: SessionPayload, studentId: string) {
+export async function assertFeeAccess(s: SessionPayload, studentId: string) {
   const st = await prisma.student.findUnique({ where: { id: studentId } });
   if (!st) throw new HttpError(404, "student_not_found");
   if (["SUPER_ADMIN", "HEADMASTER", "ACCOUNTANT"].includes(s.role)) return st;
