@@ -1,11 +1,11 @@
 // AI support assistant endpoints.
 import { Router } from "express";
 import { z } from "zod";
-import { parse } from "../lib/http.js";
+import { HttpError, idParam, parse } from "../lib/http.js";
 import { assistantEngine, registerRoleModule, respond } from "../assistant/engine.js";
 import { guardianModule, studentModule } from "../assistant/personal.js";
+import { accountantModule, leaderModule, teacherModule, ticketScope } from "../assistant/staff.js";
 import { prisma } from "../lib/db.js";
-
 import { currentEnrollment, forbidden, guardianOf, studentOf } from "../lib/access.js";
 import { audit, requireAuth } from "../middleware/auth.js";
 import { rateLimit } from "../middleware/rate-limit.js";
@@ -14,6 +14,10 @@ export const assistantRouter = Router();
 
 registerRoleModule("STUDENT", studentModule);
 registerRoleModule("GUARDIAN", guardianModule);
+registerRoleModule("TEACHER", teacherModule);
+registerRoleModule("ACCOUNTANT", accountantModule);
+registerRoleModule("HEADMASTER", leaderModule);
+registerRoleModule("SUPER_ADMIN", leaderModule);
 
 const chatSchema = z.object({
   message: z.string().trim().min(1).max(1000),
@@ -86,3 +90,80 @@ assistantRouter.get("/tickets/mine", requireAuth, async (req, res) => {
   res.json({ items: rows.map(ticketView) });
 });
 
+
+// ---- Staff inbox: HM/admin see all, accountant FEES, class teacher own sections --------
+async function inboxScope(req: Parameters<Parameters<typeof assistantRouter.get>[1]>[0]) {
+  const scope = await ticketScope(req.session!);
+  if (!scope) throw forbidden();
+  return scope;
+}
+
+async function inboxTicket(req: Parameters<typeof inboxScope>[0]) {
+  const scope = await inboxScope(req);
+  const t = await prisma.supportTicket.findFirst({ where: { AND: [scope, { id: idParam(req) }] } });
+  if (!t) throw new HttpError(404, "ticket_not_found");
+  return t;
+}
+
+assistantRouter.get("/tickets", requireAuth, async (req, res) => {
+  const scope = await inboxScope(req);
+  const { status } = parse(z.object({ status: z.enum(["OPEN", "ANSWERED", "CLOSED"]).optional() }), req.query);
+  const rows = await prisma.supportTicket.findMany({
+    where: { AND: [scope, status ? { status } : {}] },
+    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+    take: 100,
+  });
+  const users = await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, name: true } });
+  const students = await prisma.student.findMany({
+    where: { id: { in: rows.map((r) => r.studentId).filter((x): x is string => !!x) } },
+    include: { user: { select: { name: true } } },
+  });
+  const userName = new Map(users.map((u) => [u.id, u.name]));
+  const studentName = new Map(students.map((x) => [x.id, `${x.user.name} (${x.studentNo})`]));
+  res.json({
+    items: rows.map((t) => ({
+      ...ticketView(t),
+      askedBy: { name: userName.get(t.userId) ?? "", role: t.role },
+      student: t.studentId ? studentName.get(t.studentId) ?? null : null,
+    })),
+  });
+});
+
+assistantRouter.post("/tickets/:id/reply", requireAuth, async (req, res) => {
+  const t = await inboxTicket(req);
+  const { reply } = parse(z.object({ reply: z.string().trim().min(2).max(2000) }), req.body);
+  if (t.status === "CLOSED") throw new HttpError(409, "ticket_closed");
+  const u = await prisma.supportTicket.update({
+    where: { id: t.id },
+    data: { reply, status: "ANSWERED", repliedById: req.session!.uid, repliedAt: new Date() },
+  });
+  await audit(req.session!.uid, "assistant.ticket.reply", "SupportTicket", t.id);
+  res.json({ ticket: ticketView(u) });
+});
+
+assistantRouter.post("/tickets/:id/close", requireAuth, async (req, res) => {
+  const t = await inboxTicket(req);
+  const u = await prisma.supportTicket.update({ where: { id: t.id }, data: { status: "CLOSED" } });
+  await audit(req.session!.uid, "assistant.ticket.close", "SupportTicket", t.id);
+  res.json({ ticket: ticketView(u) });
+});
+
+/** Usage by topic over the last 30 days (no message text is ever stored). */
+assistantRouter.get("/usage", requireAuth, async (req, res) => {
+  const s = req.session!;
+  if (s.role !== "SUPER_ADMIN" && s.role !== "HEADMASTER") throw forbidden();
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const [byTopic, byEngine, handovers, total] = await Promise.all([
+    prisma.assistantLog.groupBy({ by: ["topic"], where: { createdAt: { gte: since } }, _count: true, orderBy: { _count: { topic: "desc" } } }),
+    prisma.assistantLog.groupBy({ by: ["engine"], where: { createdAt: { gte: since } }, _count: true }),
+    prisma.assistantLog.count({ where: { createdAt: { gte: since }, handover: true } }),
+    prisma.assistantLog.count({ where: { createdAt: { gte: since } } }),
+  ]);
+  res.json({
+    since,
+    total,
+    handovers,
+    byTopic: byTopic.map((x) => ({ topic: x.topic, count: x._count })),
+    byEngine: byEngine.map((x) => ({ engine: x.engine, count: x._count })),
+  });
+});

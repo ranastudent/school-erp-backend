@@ -41,7 +41,7 @@ const KEYWORDS: Record<Exclude<Topic, "unknown">, string[]> = {
   teachers: ["শিক্ষক কারা", "শিক্ষকবৃন্দ", "শিক্ষকদের", "teachers", "teacher list", "স্যার কারা", "কতজন শিক্ষক", "faculty"],
   classes: ["কোন কোন শ্রেণি", "শ্রেণিসমূহ", "কোন শ্রেণি পর্যন্ত", "classes", "কয়টি শাখা", "sections", "শ্রেণি আছে"],
   gallery: ["ছবি", "gallery", "গ্যালারি", "photo", "picture"],
-  routine: ["রুটিন", "routine", "পিরিয়ড", "period", "কোন ক্লাস", "কি ক্লাস", "কী ক্লাস", "ki class", "class ache", "ক্লাস আছে", "schedule", "সময়সূচি", "timetable"],
+  routine: ["রুটিন", "routine", "পিরিয়ড", "period", "কোন ক্লাস", "কি ক্লাস", "আমার ক্লাস", "my class", "কী ক্লাস", "ki class", "class ache", "ক্লাস আছে", "schedule", "সময়সূচি", "timetable"],
   attendance: ["হাজিরা", "উপস্থিত", "অনুপস্থিত", "attendance", "absent", "present", "hajira", "উপস্থিতি"],
   leave_apply: ["ছুটির আবেদন", "ছুটি চাই", "ছুটি নিতে", "ছুটি দরকার", "leave apply", "apply leave", "apply for leave", "leave application", "দরখাস্ত", "chuti chai", "chuti nite"],
   leave_status: ["ছুটির অবস্থা", "আবেদনের অবস্থা", "ছুটি মঞ্জুর", "leave status", "ছুটি কি হলো", "আবেদন কি হলো", "ছুটির আবেদনগুলো", "পেন্ডিং ছুটি", "pending leave"],
@@ -50,7 +50,7 @@ const KEYWORDS: Record<Exclude<Topic, "unknown">, string[]> = {
   approvals: ["অনুমোদন", "approval", "approve", "pending", "অপেক্ষমাণ", "অপেক্ষায়", "পেন্ডিং"],
   collection: ["আদায়", "collection", "কালেকশন", "কত টাকা উঠেছে", "আয়", "income", "জমা হয়েছে"],
   waivers: ["ছাড়", "waiver", "মওকুফ", "discount", "উপবৃত্তি"],
-  tickets: ["টিকিট", "ticket", "সাপোর্ট", "support request", "প্রশ্নের উত্তর", "অভিভাবকের প্রশ্ন"],
+  tickets: ["টিকিট", "ticket", "সাপোর্ট", "support request", "প্রশ্নের উত্তর", "অভিভাবকের প্রশ্ন", "অপেক্ষমাণ প্রশ্ন", "খোলা প্রশ্ন", "ফি-সংক্রান্ত প্রশ্ন", "প্রশ্ন বাকি", "open ticket"],
   inquiries: ["ইনকোয়ারি", "inquiry", "inquiries", "জিজ্ঞাসা", "ওয়েবসাইটের প্রশ্ন"],
 };
 

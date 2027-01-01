@@ -267,6 +267,10 @@ Card types: `{ type: "table", title, rows: [label, value][] }`, `{ type: "list",
 | POST | `/api/assistant/chat` | signed in (60 / 10 min / user) | `{ message, history?, studentId? }` → `{ reply }` |
 | POST | `/api/assistant/tickets` | signed in (20 / h) | `{ message (3–2000), subject?, category?: GENERAL\|FEES\|ACADEMIC\|ATTENDANCE\|LEAVE, studentId? }` → 201 `{ ticket }`. Student: always self; guardian: own child only (else 403) |
 | GET | `/api/assistant/tickets/mine` | signed in | → `{ items }` (own tickets with status and reply) |
+| GET | `/api/assistant/tickets?status=` | HM/admin: all · accountant: FEES · class teacher: own sections (else 403) | → `{ items: [ticket + askedBy {name, role} + student] }` |
+| POST | `/api/assistant/tickets/:id/reply` | same scope (outside it → 404) | `{ reply (2–2000) }` → `{ ticket }` status ANSWERED; 409 if closed; audited |
+| POST | `/api/assistant/tickets/:id/close` | same scope | → `{ ticket }` status CLOSED; audited |
+| GET | `/api/assistant/usage` | HEADMASTER, SUPER_ADMIN | last 30 days: `{ total, handovers, byTopic, byEngine }` (no message text) |
 
 **Step 2 — students and guardians** (`src/assistant/personal.ts`). Signed-in students/guardians also get:
 dues (live statement, unpaid invoices, last receipt), attendance (year summary or a named day), routine (today/tomorrow/weekday),
@@ -276,6 +280,13 @@ never submits), leave status, class teacher. A guardian gets every own child, or
 own children, a foreign id is ignored) or by name in the message. Anything else → `ticket_form` card
 (`{ type: "ticket_form", prefill: { subject, message, category, studentId? } }`). With Gemini on, only the masked question
 goes to the model for topic choice; every personal answer is built by code and never sent to the AI.
+
+**Step 3 — staff** (`src/assistant/staff.ts`). Teacher: own classes today / on a weekday, attendance still to take in own
+sections, marks still to enter (per subject, DRAFT exams), class-teacher approvals (student leave, result verification),
+own leave form/status, open tickets of own sections. Accountant: collection today/month/by method, dues overview with the
+largest dues, pending waivers, FEES tickets. Headmaster/admin: approvals (leave, waivers, VERIFIED results awaiting publish),
+today's attendance per section, collection, dues, new website inquiries, open tickets. Staff topics are only offered to
+those roles (a teacher asking about collection gets no money figures).
 
 Step 1 (website) topics: greeting, admission, fees (class fee structure), holidays, calendar, exams, notices, contact,
 about, teachers, classes, results summary, gallery, "talk to a person" → inquiry form.
