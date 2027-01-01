@@ -1,5 +1,6 @@
 // Idempotent demo seed. Safe to run on every deploy: it only creates what is missing.
 // Demo password comes from SEED_DEMO_PASSWORD (see .env.example).
+import "../src/lib/env.js"; // must stay the first import
 import { PrismaClient, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, demoEnabled } from "../src/lib/demo.js";

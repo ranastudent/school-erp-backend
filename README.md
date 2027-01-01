@@ -11,25 +11,63 @@
 ![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 
+**[🌐 Live website](https://school-erp-frontend-lvyo.onrender.com)** ·
+**[⚙️ Live API health](https://school-erp-backend-s5ix.onrender.com/api/health)** ·
+**[📱 Android app](https://school-erp-frontend-lvyo.onrender.com/downloads/school-erp.apk)** ·
+**[🧩 Frontend repository](https://github.com/ranastudent/school-erp-frontend)**
+
+<img src="https://raw.githubusercontent.com/ranastudent/school-erp-frontend/main/docs/screenshots/guardian-en-dues.jpg" alt="The website using this API: a guardian asks the assistant about dues" width="820">
+
 </div>
+
+---
+
+## 📑 Contents
+
+- [Live links](#-live-links)
+- [About the project](#-about-the-project)
+- [Features](#-features)
+- [How it works](#%EF%B8%8F-how-it-works)
+- [Tech stack](#-tech-stack)
+- [Run it on your computer](#-run-it-on-your-computer)
+- [Testing](#-testing)
+- [Development workflow and deployment](#-development-workflow-and-deployment)
+- [Project structure](#-project-structure)
+- [API reference](#-api-reference)
+- [Public demo accounts](#public-demo-accounts)
+- [Seed data](#seed-data)
 
 ## 🔗 Live links
 
 | | Link |
 | --- | --- |
-| ⚙️ **Backend API** | https://school-erp-backend-s5ix.onrender.com ([health check](https://school-erp-backend-s5ix.onrender.com/api/health)) |
+| ⚙️ **Backend API (this repo)** | https://school-erp-backend-s5ix.onrender.com · [health check](https://school-erp-backend-s5ix.onrender.com/api/health) |
 | 🌐 **Website (frontend)** | https://school-erp-frontend-lvyo.onrender.com |
-| 📱 **Android app (APK)** | [Download school-erp.apk](https://school-erp-frontend-lvyo.onrender.com/downloads/school-erp.apk) · v1.0.0 · Android 8.0+ |
+| 📱 **Android app (APK)** | [school-erp.apk](https://school-erp-frontend-lvyo.onrender.com/downloads/school-erp.apk) · v1.0.0 · Android 8.0+ |
 | 🧩 **Frontend repository** | [ranastudent/school-erp-frontend](https://github.com/ranastudent/school-erp-frontend) |
 
-> Hosted on Render's free plan: after ~15 idle minutes the API sleeps and the first request takes about a minute.
+> **Free hosting:** the API runs on Render's free plan and sleeps after ~15 idle minutes; the first request then
+> takes about a minute. The website shows a wake-up screen meanwhile.
 
-## 📖 About
+**Try it without installing anything:** open the [website](https://school-erp-frontend-lvyo.onrender.com), press
+**ডেমো দেখুন / View demo** and pick any role. Every demo account uses the password **`demo1234`**
+(details in [Public demo accounts](#public-demo-accounts)).
+
+## 📖 About the project
 
 School ERP is an education management system for a Bangladeshi school, designed to grow to colleges and
-universities. This repository is the **backend**. It holds the database, authentication, role-based permissions
-and every business rule. The [web frontend and Android app](https://github.com/ranastudent/school-erp-frontend)
-use this API.
+universities. This repository is the **backend**: it owns the database, authentication, role-based permissions,
+every business rule and the AI assistant. The [web frontend and Android app](https://github.com/ranastudent/school-erp-frontend)
+only display what this API returns.
+
+Three rules shape the design:
+
+1. **The server decides.** The client is never trusted with IDs or roles. A guardian asking for "student X" gets
+   data only if X is their own child, checked in the database.
+2. **Money is never stored as a balance.** Dues are always computed as invoices − payments − approved waivers, so
+   they can never drift out of sync.
+3. **Rules enforce themselves.** The admit card and the result unlock automatically the moment dues reach zero; no
+   staff member has to remember anything.
 
 ## ✨ Features
 
@@ -37,17 +75,124 @@ use this API.
 | --- | --- |
 | 🔐 **Auth and roles** | JWT login, with 6 roles: super admin, headmaster, teacher, accountant, student and guardian. A teacher assigned to a section is automatically its class teacher. Every route checks the caller's role, and students and guardians only ever see their own records. |
 | 🌐 **Public website content** | School profile, teachers and qualifications, classes and sections, notices, past results, admission circulars, gallery, and a contact form with spam protection. Admin endpoints let staff manage all of it. |
-| 📚 **Academics** | Classes, sections, subjects and teacher assignments. |
+| 📚 **Academics** | Academic years, classes, sections, subjects, teacher assignments and enrolment. |
 | 🗓️ **Routine and calendar** | Weekly class routine per section, with teacher clash detection. Each teacher gets their own schedule. Yearly academic calendar with holidays and exam weeks. |
 | ✅ **Attendance** | Subject teachers take daily attendance, and class teachers see their whole section's report. Students and guardians see only their own. Holidays and future dates are blocked. |
-| 💰 **Fees** | Fee heads and a fee structure per class, with invoices generated for a whole class at once. Accountants record payments and issue receipts. Waivers are approved by the headmaster. Dues are always calculated live, never stored. Accounts dashboard totals. |
-| 📝 **Exams and results** | Subject teachers enter marks, then the class teacher verifies them, then the headmaster publishes. GPA, grade and merit position, tabulation sheet, admit card and marksheet. |
+| 💰 **Fees** | Fee heads and a fee structure per class, with invoices generated for a whole class at once. Accountants record payments and issue numbered receipts. Waivers are approved by the headmaster. Dues are calculated live, never stored. Accounts dashboard totals. |
+| 📝 **Exams and results** | Subject teachers enter marks, the class teacher verifies them, the headmaster publishes. GPA, grade and merit position, tabulation sheet, admit card and marksheet. |
 | 🔒 **Dues auto-lock** | A student with unpaid dues gets `403 dues_pending` for their admit card and marksheet. When the dues reach zero, both unlock on the next request. No staff action is needed. |
 | 🏖️ **Leave** | Teachers, students and guardians apply for leave; the headmaster approves or rejects. Class teachers can also approve for their own section. |
 | 📢 **Notices and guardian portal** | Notices are targeted by role and class. Guardians see each child's profile, attendance, fees, results and routine. |
-| 🤖 **AI support assistant** | Answers in Bangla, English or Banglish from live ERP data, using the same access rules as the API. Uses Gemini for understanding, with a built-in rules engine as fallback. Personal records are never sent to the AI model. Questions it cannot answer become support tickets for the right staff member. |
+| 🤖 **AI support assistant** | Answers in Bangla or English (and understands Banglish) from live ERP data, with the same access rules as the API. Gemini picks the topic, with a built-in rules engine as fallback. Personal records are never sent to the AI model. Questions it cannot answer become support tickets for the right staff member. |
 | 🎭 **Demo accounts** | One public demo account per role. Demo accounts can read, but risky writes are blocked. |
-| 🧾 **Audit log** | Logins, marks changes, result publishing, payments and waivers are recorded. |
+| 🧾 **Audit log** | Logins, marks changes, result publishing, payments, waivers and ticket replies are recorded. |
+
+## ⚙️ How it works
+
+### Architecture
+
+```
+ Website / Android app (school-erp-frontend, Next.js)
+                 │  HTTPS + Authorization: Bearer <JWT>
+                 ▼
+ ┌────────────────────────────────────────────────────────────────┐
+ │ Express 5 API (this repo)                                      │
+ │                                                                │
+ │  JSON body ─▶ CORS ─▶ demo guard ─▶ router                      │
+ │                                      │                         │
+ │            requireAuth ─▶ requireRole / requirePermission       │
+ │                                      │                         │
+ │            zod validation ─▶ record-level access (lib/access)   │
+ │                                      │                         │
+ │            business logic (fees, grading, assistant) ─▶ audit() │
+ │                                      │                         │
+ │            error handler ─▶ { "error": "<code>" } + HTTP status  │
+ └──────────────────────────────────────┬─────────────────────────┘
+                                        │ Prisma ORM
+                                        ▼
+                              PostgreSQL (Neon)          Google Gemini (optional)
+```
+
+### The life of a request
+
+1. **Authentication.** `POST /api/auth/login` checks the bcrypt password hash and returns a JWT (HS256, 8 hours)
+   with the user's id, role and demo flag. Every later request sends it as `Authorization: Bearer <token>`;
+   `requireAuth` verifies it and loads the session.
+2. **Role check.** `requireRole(...)` or `requirePermission(...)` (from `src/lib/rbac.ts`) rejects the wrong roles
+   with `403 forbidden`.
+3. **Validation.** The request body is parsed with a zod schema; anything malformed becomes `400 invalid_input`
+   with the failing fields.
+4. **Record-level access.** `src/lib/access.ts` decides *which* records the user may touch, always from the
+   database: a student sees only themself, a guardian only their children, a teacher only their own sections and
+   subjects. IDs sent by the client are never trusted.
+5. **Business rules.** For example, fees (`src/lib/fees.ts`) compute each invoice's balance live, and grading
+   (`src/lib/grading.ts`) turns marks into grades and GPA on the Bangladeshi scale.
+6. **Audit.** Sensitive actions call `audit()`, which writes who did what to the `AuditLog` table.
+7. **Errors.** One error handler turns every failure into `{ "error": "<code>" }` with the right status: 400, 401,
+   403, 404, 409 or 429.
+
+### Key workflows
+
+**Fees and the dues lock**
+
+```
+fee structure (per class) ─▶ invoices for a whole class ─▶ payments / approved waivers
+                                                              │
+                          dues = invoices − payments − approved waivers   (computed on every request)
+                                                              │
+                  dues > 0 ─▶ admit card and marksheet: 403 dues_pending      dues = 0 ─▶ unlocked
+```
+
+**Exam results**
+
+```
+DRAFT: subject teachers enter marks ─▶ VERIFIED: class teacher checks the section ─▶ PUBLISHED: headmaster publishes
+                                                                                      (students see results, unless dues lock them)
+```
+
+**Support questions**
+
+```
+assistant can't answer ─▶ ticket (category: fees / academic / attendance / leave / general)
+    ─▶ routed: headmaster and admin see all · accountant: fees · class teacher: own section
+    ─▶ reply ─▶ the asker sees it on their Support page (audited)
+```
+
+### How the AI assistant works
+
+```
+question ─▶ mask emails, phones, long numbers ─▶ topic: Gemini function calling  (or keyword rules if no key, busy, over limit)
+                                                   │
+                                  role module picks the handler (public · student/guardian · staff)
+                                                   │
+                           handler reads live data with the user's own access rules ─▶ answer text + cards
+                                                   │
+                                  can't answer? ─▶ handover: inquiry form (visitors) or ticket form (signed in)
+```
+
+- **Privacy by design.** The model only ever sees the user's masked question and public school text. Dues,
+  attendance, marks and other personal records are read and written into the answer by code, never by the model.
+- **No invented facts.** Free-form public answers must quote a public passage, and code checks every quote and
+  every number of three or more digits; otherwise a person takes over.
+- **Bilingual.** With `lang: "en"` every answer, card title and suggestion is in English; Bangla is the default.
+- **Actions stay with the user.** The assistant can prefill a leave or ticket form, but only the user submits it.
+- **Cost control.** A daily cap (`AI_DAILY_LIMIT`) and per-user rate limits; message text is not stored.
+
+### Data model
+
+34 Prisma models in `prisma/schema.prisma`, grouped by area:
+
+| Area | Models |
+| --- | --- |
+| People and access | `Institution`, `User`, `Teacher`, `Student`, `Guardian`, `AuditLog` |
+| Academic structure | `AcademicYear`, `SchoolClass`, `Section`, `Subject`, `SectionSubject`, `Enrollment` |
+| Website | `Notice`, `ResultSummary`, `AdmissionInfo`, `GalleryItem`, `Inquiry` |
+| Timetable | `RoutineSlot`, `CalendarEvent`, `Attendance` |
+| Fees | `FeeHead`, `FeeStructure`, `Invoice`, `InvoiceItem`, `Payment`, `Waiver`, `Counter` (receipt numbers) |
+| Exams | `Exam`, `ExamSection`, `Mark` |
+| Leave and support | `LeaveApplication`, `SupportTicket`, `AssistantLog` |
+
+Money is stored as integer taka. Schema changes go through Prisma migrations in `prisma/migrations/`.
 
 ## 🧱 Tech stack
 
@@ -61,41 +206,142 @@ use this API.
 | Testing | Vitest + Supertest against a real PostgreSQL database |
 | CI/CD | GitHub Actions → Render (auto-deploy, migrations and seed on every deploy) |
 
-## 🚀 Getting started
+## 💻 Run it on your computer
 
-**Requirements:** Node.js 22, PostgreSQL.
+### Prerequisites
+
+- [Git](https://git-scm.com/)
+- [Node.js 22](https://nodejs.org/) or newer
+- PostgreSQL 15+, installed locally or through [Docker](https://www.docker.com/)
+
+### 1. Start a database
+
+```bash
+docker run -d --name school-erp-db -e POSTGRES_USER=erp -e POSTGRES_PASSWORD=erp -e POSTGRES_DB=erp -p 5432:5432 postgres:17
+```
+
+Without Docker, create a database named `erp` in your local PostgreSQL.
+
+### 2. Install and configure
 
 ```bash
 git clone https://github.com/ranastudent/school-erp-backend.git
 cd school-erp-backend
-cp .env.example .env        # DATABASE_URL, AUTH_SECRET, SEED_DEMO_PASSWORD, CORS_ORIGINS
 npm install
-npx prisma migrate deploy && npm run db:seed
-npm run dev                 # http://localhost:4000
+cp .env.example .env
 ```
+
+Generate a secret for `AUTH_SECRET`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Edit `.env`:
+
+```dotenv
+DATABASE_URL="postgresql://erp:erp@localhost:5432/erp"
+AUTH_SECRET="<the secret you generated>"
+SEED_DEMO_PASSWORD="any-password-for-the-sample-staff-accounts"
+CORS_ORIGINS="http://localhost:3000"
+PORT=4000
+```
+
+### 3. Create the tables, load sample data, start
+
+```bash
+npx prisma migrate deploy
+npm run db:seed
+npm run dev
+```
+
+Open http://localhost:4000/api/health; it should answer `{"ok":true,"db":"up","version":"local"}`. Try a login:
+
+```bash
+curl -X POST http://localhost:4000/api/auth/login -H "Content-Type: application/json" -d '{"username":"demo.guardian","password":"demo1234"}'
+```
+
+To use the website on top of it, follow the [frontend setup](https://github.com/ranastudent/school-erp-frontend#-run-it-on-your-computer)
+with the same `AUTH_SECRET`.
+
+### Environment variables
+
+| Variable | Required | Purpose |
+| --- | :---: | --- |
+| `DATABASE_URL` | ✅ | PostgreSQL connection string |
+| `AUTH_SECRET` | ✅ | 32+ random characters for signing tokens; the frontend must use the same value |
+| `SEED_DEMO_PASSWORD` | ✅ for sample data | Password of the sample staff accounts; empty skips the whole seed |
+| `CORS_ORIGINS` | | Allowed browser origins, comma separated |
+| `PORT` | | Default `4000` |
+| `DEMO_PASSWORD` · `DEMO_ACCOUNTS` | | Public demo accounts' password (default `demo1234`) · `off` disables them |
+| `GEMINI_API_KEY` | | Turns on Gemini for the assistant; without it the rules engine answers |
+| `GEMINI_MODELS` · `AI_DAILY_LIMIT` | | Models to try in order · daily AI request cap (default 300) |
+
+### Scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Development server with reload |
-| `npm run build` / `npm start` | Compile to `dist/` / run it |
+| `npm run dev` | Development server with reload (`tsx watch`) |
+| `npm run build` · `npm start` | Compile to `dist/` · run the compiled server |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Unit and API tests (needs `DATABASE_URL`) |
-| `npm run db:migrate` · `npm run db:seed` | Create a migration · load demo data |
+| `npm test` | Unit and API tests (needs a migrated, seeded database) |
+| `npm run db:migrate` · `npm run db:seed` | Apply migrations (`prisma migrate deploy`) · load sample data (safe to re-run) |
+| `npx prisma migrate dev --name <change>` | Create a new migration after editing `prisma/schema.prisma` |
 
-## 🔄 Development workflow
+## 🧪 Testing
+
+Tests use Vitest and Supertest against a **real PostgreSQL database**, so permissions, migrations and queries are
+tested as they run in production. Every endpoint has a happy-path test, a wrong-role test (`403`) and a no-token
+test (`401`).
+
+Use a separate database for tests, because they create and change records:
+
+```bash
+docker exec school-erp-db createdb -U erp erp_test
+DATABASE_URL="postgresql://erp:erp@localhost:5432/erp_test" npx prisma migrate deploy
+DATABASE_URL="postgresql://erp:erp@localhost:5432/erp_test" npm run db:seed
+DATABASE_URL="postgresql://erp:erp@localhost:5432/erp_test" npm test
+```
+
+Run the seed and the tests with the same `SEED_DEMO_PASSWORD` (from `.env` or the shell).
+
+## 🔄 Development workflow and deployment
 
 ```
-push to dev ──▶ GitHub Actions: typecheck · tests on a fresh PostgreSQL · build · smoke test ──▶ passes? ──▶ CI fast-forwards main ──▶ Render deploys
-                                                                                                └── fails ──▶ main stays unchanged
+push to dev ──▶ GitHub Actions: fresh PostgreSQL · migrate + seed · typecheck · tests · build · smoke test
+                     │
+                     ├── all green ──▶ CI fast-forwards main ──▶ Render: prisma migrate deploy + seed ──▶ new version live
+                     └── fails ──────▶ main stays unchanged
 ```
 
-Broken code never reaches `main` or the live API. Never push to `main` directly.
+- All work goes to `dev`; nobody pushes to `main`. CI moves `main` only to a tested commit, so broken code never
+  reaches the live API.
+- On every deploy Render runs the migrations and the idempotent seed, then starts the server.
+- `GET /api/health` returns the deployed git commit in `version`, so you can confirm exactly what is live.
+
+## 📁 Project structure
+
+```
+src/
+  server.ts            starts the HTTP server
+  app.ts               Express app: middleware, routers, error handler
+  routes/              one router per module: auth, public, admin-website, academics, routine, calendar,
+                       attendance, fees, exams, leaves, notices, guardian, dashboard, assistant
+  middleware/          requireAuth, requireRole/requirePermission, audit, rate limiting
+  lib/                 rbac (roles and permissions), access (record-level checks), fees (live balances),
+                       grading (GPA), session (JWT), demo (demo guard), db (Prisma client)
+  assistant/           AI assistant: nlu (rules), gemini, engine, public/personal/staff handlers, format (bn/en)
+prisma/
+  schema.prisma        data model
+  migrations/          migration history
+  seed.ts              sample school and public demo accounts (idempotent)
+tests/                 Vitest + Supertest API tests
+```
 
 ---
 
 # 📚 API reference
 
-- **Stack details:** Node 22 · Express 5 · TypeScript · Prisma 6 · PostgreSQL (Neon)
 - **Auth:** `POST /api/auth/login` returns a signed JWT (HS256, 8 h). Send it as
   `Authorization: Bearer <token>`. The frontend verifies the same token with the shared `AUTH_SECRET`.
 - **RBAC:** `src/lib/rbac.ts` (roles, permissions, role homes); route guards in `src/middleware/auth.ts`.
