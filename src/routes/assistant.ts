@@ -77,7 +77,13 @@ assistantRouter.post("/tickets", requireAuth, rateLimit({ windowMs: 60 * 60_000,
     if (d.studentId && !g.children.some((c) => c.id === d.studentId)) throw forbidden();
     studentId = d.studentId ?? (g.children.length === 1 ? g.children[0].id : null);
   }
-  const sectionId = studentId ? ((await currentEnrollment(studentId))?.sectionId ?? null) : null;
+  let sectionId = studentId ? ((await currentEnrollment(studentId))?.sectionId ?? null) : null;
+  if (!studentId && s.role === "GUARDIAN") {
+    // No child picked: if all children share one section, that class teacher gets it; else HM/admin.
+    const g = await guardianOf(s.uid);
+    const secs = new Set((await Promise.all(g.children.map((c) => currentEnrollment(c.id)))).map((e) => e?.sectionId ?? null));
+    if (secs.size === 1) sectionId = [...secs][0];
+  }
   const t = await prisma.supportTicket.create({
     data: { userId: s.uid, role: s.role, studentId, sectionId, category: d.category, subject: d.subject, message: d.message },
   });

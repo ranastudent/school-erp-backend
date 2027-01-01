@@ -109,6 +109,14 @@ describe("ticket inbox", () => {
     expect((await ask("teacher1", "অপেক্ষমাণ প্রশ্ন")).topic).toBe("tickets");
   });
 
+  it("guardian ticket without a child picked still reaches the shared class teacher", async () => {
+    const t = await as("guardian1").post("/api/assistant/tickets", { message: "TEST দুই সন্তানের বিষয়ে প্রশ্ন" });
+    expect(t.status).toBe(201);
+    ids.push(t.body.ticket.id);
+    expect(t.body.ticket.studentId).toBeNull();
+    expect((await as("teacher1").get("/api/assistant/tickets?status=OPEN")).body.items.map((x: { id: string }) => x.id)).toContain(t.body.ticket.id);
+  });
+
   it("students, guardians and non-class teachers have no inbox; no token is 401; bad body is 400", async () => {
     expect((await as("student1").get("/api/assistant/tickets")).status).toBe(403);
     expect((await as("guardian1").get("/api/assistant/tickets")).status).toBe(403);
