@@ -42,7 +42,8 @@
 | | Link |
 | --- | --- |
 | ⚙️ **Backend API (this repo)** | https://school-erp-backend-s5ix.onrender.com · [health check](https://school-erp-backend-s5ix.onrender.com/api/health) |
-| 🌐 **Website (frontend)** | https://school-erp-frontend-lvyo.onrender.com |
+| ⚡ **Home page (instant)** | https://school-erp-home.onrender.com |
+| 🌐 **Web app (frontend)** | https://school-erp-frontend-lvyo.onrender.com |
 | 📱 **Android app (APK)** | [school-erp.apk](https://school-erp-frontend-lvyo.onrender.com/downloads/school-erp.apk) · v1.0.0 · Android 8.0+ |
 | 🧩 **Frontend repository** | [ranastudent/school-erp-frontend](https://github.com/ranastudent/school-erp-frontend) |
 
