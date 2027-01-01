@@ -18,6 +18,7 @@ import { leavesRouter } from "./routes/leaves.js";
 import { noticesRouter } from "./routes/notices.js";
 import { guardianRouter } from "./routes/guardian.js";
 import { assistantRouter } from "./routes/assistant.js";
+import { peopleRouter } from "./routes/people.js";
 import { demoGuard } from "./lib/demo.js";
 
 export function createApp() {
@@ -47,6 +48,7 @@ export function createApp() {
   app.use("/api/public", publicRouter);
   app.use("/api/admin", adminWebsiteRouter);
   app.use("/api/academics", academicsRouter);
+  app.use("/api/people", peopleRouter);
   app.use("/api/routine", routineRouter);
   app.use("/api/calendar", calendarRouter);
   app.use("/api/attendance", attendanceRouter);

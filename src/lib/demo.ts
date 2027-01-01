@@ -36,6 +36,7 @@ const ALLOWED: [string, RegExp][] = [
   ["POST", /^\/api\/leaves$/],
   ["POST", /^\/api\/leaves\/[^/]+\/(approve|reject|cancel)$/],
   ["PUT", /^\/api\/attendance\/sections\/[^/]+$/],
+  ["POST", /^\/api\/people\/students\/import\/preview$/], // checks a class list, saves nothing
 ];
 
 export async function demoGuard(req: Request, res: Response, next: NextFunction) {

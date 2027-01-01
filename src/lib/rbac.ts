@@ -45,6 +45,7 @@ const MATRIX: Record<AppRole, Permission[]> = {
     "self.view",
   ],
   HEADMASTER: [
+    "users.manage",
     "academics.manage",
     "teachers.view",
     "students.view_all",

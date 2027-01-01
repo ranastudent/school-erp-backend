@@ -432,6 +432,23 @@ Roles: SUPER_ADMIN, HEADMASTER. Everyone else `403`, no token `401`.
 | POST | `/api/academics/subjects` | manage | `{ name, code }` → `201 { subject }` |
 | GET | `/api/academics/teachers` | staff | → `{ teachers: [{ id, name, designation }] }` |
 
+### People: students, guardians, teachers
+
+SUPER_ADMIN and HEADMASTER (`users.manage`). New accounts get a random one-time password and must change it at first sign-in. Passwords appear **once**, in the response `credentials: [{ role, name, username, password }]`, and are stored only as bcrypt hashes. Usernames: students `s2027001` (= student number), teachers `t2027001`, guardians `g<phone>`. A guardian is matched by phone, so siblings share one guardian account.
+
+| Method | Path | Request → Response |
+| --- | --- | --- |
+| GET | `/api/people/students?sectionId=&q=&status=active\|inactive\|all` | *paged* → `{ items: [{ id, userId, studentNo, name, username, phone, isActive, pendingFirstLogin, enrollment: { className, sectionName, roll } \| null, guardian }], year }` |
+| POST | `/api/people/students` | `{ name, sectionId, roll?, dob?, gender?, address?, phone?, guardian?: { name?, phone, relation? } }` → `201 { student, credentials }` · `400 roll_taken \| unknown_section \| invalid_phone …` (roll defaults to the next free one) |
+| POST | `/api/people/students/import/preview` | `{ rows: [{ name, class, section, roll?, dob?, gender?, address?, phone?, guardianName?, guardianPhone?, guardianRelation? }], sectionId? }` (max 500) → `{ valid, invalid, rows: [{ line, name, className, sectionName, roll, errors[] }] }`. Saves nothing; demo accounts may call it |
+| POST | `/api/people/students/import` | same body → `201 { created, credentials }`, all or nothing · `400 import_has_errors` with the row report |
+| PATCH | `/api/people/students/:id` | `{ name?, phone?, dob?, gender?, address?, isActive?, sectionId?, roll?, guardian? }` → `{ ok, credentials }` (moves the current-year enrollment; `409 roll_taken`) |
+| POST | `/api/people/promote` | `{ fromSectionId, toSectionId, toYearId, exclude?: studentId[] }` → `{ promoted, skipped }` (keeps roll order; students already in the new year are skipped) |
+| GET | `/api/people/teachers?status=` | → `{ items: [{ id, userId, name, username, phone, email, isActive, pendingFirstLogin, designation, qualification, experienceYrs, classTeacherOf[], subjectCount }] }` |
+| POST | `/api/people/teachers` | `{ name, designation, qualification, experienceYrs?, phone?, email?, showOnWebsite? }` → `201 { teacher, credentials }` · `409 phone_in_use` |
+| PATCH | `/api/people/teachers/:id` | `{ name?, designation?, qualification?, experienceYrs?, phone?, email?, isActive?, showOnWebsite? }` → `{ ok }` (deactivating also hides them on the website) |
+| POST | `/api/people/users/:id/reset-password` | → `{ credentials }` for a student, guardian, teacher or accountant (`409 demo_account`) |
+
 ### Class routine (phase 3)
 
 `dayOfWeek`: 0 = Sunday … 6 = Saturday. Times `"HH:MM"`.
