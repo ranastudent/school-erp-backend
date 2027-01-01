@@ -1,6 +1,6 @@
 # CLAUDE.md — backend working rules
 
-This repo is the API. The UI is in `ranastudent/school-erp` (Next.js). A feature usually needs both:
+This repo is the API. The UI is in [`ranastudent/school-erp-frontend`](https://github.com/ranastudent/school-erp-frontend) (Next.js). A feature usually needs both:
 add/extend the endpoint here first (with tests), ship it, then build the UI there.
 
 ## Branches and delivery
@@ -22,3 +22,7 @@ add/extend the endpoint here first (with tests), ship it, then build the UI ther
 
 ## Environment
 `DATABASE_URL`, `AUTH_SECRET` (same value as the frontend), `SEED_DEMO_PASSWORD`, `CORS_ORIGINS`, `PORT`. See `.env.example`.
+
+## Commits
+- Commits are authored as the repository owner. Do not add `Co-Authored-By`, `Claude-Session`, "Generated with Claude Code"
+  or any other AI attribution line to commit messages or pull request descriptions.

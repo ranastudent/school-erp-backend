@@ -1,13 +1,105 @@
-# School ERP — Backend API
+<div align="center">
 
-REST API for the School ERP. The web frontend lives in
-[ranastudent/school-erp](https://github.com/ranastudent/school-erp).
+# 🏫 School ERP — Backend API
 
-- Stack: Node 22 · Express 5 · TypeScript · Prisma 6 · PostgreSQL (Neon)
-- Auth: `POST /api/auth/login` returns a signed JWT (HS256, 8 h). Send it as
+**স্কুল ম্যানেজমেন্ট ইআরপি** · REST API for academics, attendance, fees, exams and results, leave and an AI assistant
+
+[![CI](https://github.com/ranastudent/school-erp-backend/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ranastudent/school-erp-backend/actions/workflows/ci.yml)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+
+</div>
+
+## 🔗 Live links
+
+| | Link |
+| --- | --- |
+| ⚙️ **Backend API** | https://school-erp-backend-s5ix.onrender.com ([health check](https://school-erp-backend-s5ix.onrender.com/api/health)) |
+| 🌐 **Website (frontend)** | https://school-erp-frontend-lvyo.onrender.com |
+| 📱 **Android app (APK)** | [Download school-erp.apk](https://school-erp-frontend-lvyo.onrender.com/downloads/school-erp.apk) · v1.0.0 · Android 8.0+ |
+| 🧩 **Frontend repository** | [ranastudent/school-erp-frontend](https://github.com/ranastudent/school-erp-frontend) |
+
+> Hosted on Render's free plan: after ~15 idle minutes the API sleeps and the first request takes about a minute.
+
+## 📖 About
+
+School ERP is an education management system for a Bangladeshi school, designed to grow to colleges and
+universities. This repository is the **backend**. It holds the database, authentication, role-based permissions
+and every business rule. The [web frontend and Android app](https://github.com/ranastudent/school-erp-frontend)
+use this API.
+
+## ✨ Features
+
+| Module | What it does |
+| --- | --- |
+| 🔐 **Auth and roles** | JWT login, with 6 roles: super admin, headmaster, teacher, accountant, student and guardian. A teacher assigned to a section is automatically its class teacher. Every route checks the caller's role, and students and guardians only ever see their own records. |
+| 🌐 **Public website content** | School profile, teachers and qualifications, classes and sections, notices, past results, admission circulars, gallery, and a contact form with spam protection. Admin endpoints let staff manage all of it. |
+| 📚 **Academics** | Classes, sections, subjects and teacher assignments. |
+| 🗓️ **Routine and calendar** | Weekly class routine per section, with teacher clash detection. Each teacher gets their own schedule. Yearly academic calendar with holidays and exam weeks. |
+| ✅ **Attendance** | Subject teachers take daily attendance, and class teachers see their whole section's report. Students and guardians see only their own. Holidays and future dates are blocked. |
+| 💰 **Fees** | Fee heads and a fee structure per class, with invoices generated for a whole class at once. Accountants record payments and issue receipts. Waivers are approved by the headmaster. Dues are always calculated live, never stored. Accounts dashboard totals. |
+| 📝 **Exams and results** | Subject teachers enter marks, then the class teacher verifies them, then the headmaster publishes. GPA, grade and merit position, tabulation sheet, admit card and marksheet. |
+| 🔒 **Dues auto-lock** | A student with unpaid dues gets `403 dues_pending` for their admit card and marksheet. When the dues reach zero, both unlock on the next request. No staff action is needed. |
+| 🏖️ **Leave** | Teachers, students and guardians apply for leave; the headmaster approves or rejects. Class teachers can also approve for their own section. |
+| 📢 **Notices and guardian portal** | Notices are targeted by role and class. Guardians see each child's profile, attendance, fees, results and routine. |
+| 🤖 **AI support assistant** | Answers in Bangla, English or Banglish from live ERP data, using the same access rules as the API. Uses Gemini for understanding, with a built-in rules engine as fallback. Personal records are never sent to the AI model. Questions it cannot answer become support tickets for the right staff member. |
+| 🎭 **Demo accounts** | One public demo account per role. Demo accounts can read, but risky writes are blocked. |
+| 🧾 **Audit log** | Logins, marks changes, result publishing, payments and waivers are recorded. |
+
+## 🧱 Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Runtime / framework | Node.js 22, Express 5 (ESM, TypeScript 5) |
+| Database | PostgreSQL on Neon, Prisma 6 ORM and migrations |
+| Auth | JWT (HS256, `jose`), bcrypt password hashing |
+| Validation | zod |
+| AI | Google Gemini (optional), with a built-in rules engine as fallback |
+| Testing | Vitest + Supertest against a real PostgreSQL database |
+| CI/CD | GitHub Actions → Render (auto-deploy, migrations and seed on every deploy) |
+
+## 🚀 Getting started
+
+**Requirements:** Node.js 22, PostgreSQL.
+
+```bash
+git clone https://github.com/ranastudent/school-erp-backend.git
+cd school-erp-backend
+cp .env.example .env        # DATABASE_URL, AUTH_SECRET, SEED_DEMO_PASSWORD, CORS_ORIGINS
+npm install
+npx prisma migrate deploy && npm run db:seed
+npm run dev                 # http://localhost:4000
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server with reload |
+| `npm run build` / `npm start` | Compile to `dist/` / run it |
+| `npm run typecheck` | TypeScript check |
+| `npm test` | Unit and API tests (needs `DATABASE_URL`) |
+| `npm run db:migrate` · `npm run db:seed` | Create a migration · load demo data |
+
+## 🔄 Development workflow
+
+```
+push to dev ──▶ GitHub Actions: typecheck · tests on a fresh PostgreSQL · build · smoke test ──▶ passes? ──▶ CI fast-forwards main ──▶ Render deploys
+                                                                                                └── fails ──▶ main stays unchanged
+```
+
+Broken code never reaches `main` or the live API. Never push to `main` directly.
+
+---
+
+# 📚 API reference
+
+- **Stack details:** Node 22 · Express 5 · TypeScript · Prisma 6 · PostgreSQL (Neon)
+- **Auth:** `POST /api/auth/login` returns a signed JWT (HS256, 8 h). Send it as
   `Authorization: Bearer <token>`. The frontend verifies the same token with the shared `AUTH_SECRET`.
-- RBAC: `src/lib/rbac.ts` (roles, permissions, role homes); route guards in `src/middleware/auth.ts`.
-- Tests: Vitest unit tests + Supertest API tests against a real Postgres (`tests/`).
+- **RBAC:** `src/lib/rbac.ts` (roles, permissions, role homes); route guards in `src/middleware/auth.ts`.
+- **Tests:** Vitest unit tests + Supertest API tests against a real Postgres (`tests/`).
 
 ## API conventions
 
@@ -315,19 +407,7 @@ approve / reject / cancel, attendance marking. Anything else → 403 `{ "error":
 no payments, no website or user changes). The seed resets their password on every deploy. `DEMO_ACCOUNTS=off` hides the
 list and refuses demo logins. The shared password never opens a non-demo account.
 
-## Workflow
-
-Push to `dev` → GitHub Actions (typecheck, tests on a fresh Postgres, build, smoke test) →
-on success CI fast-forwards `main` → Render deploys `main`. Never push to `main` directly.
-
-## Run locally
-
-```bash
-cp .env.example .env        # DATABASE_URL, AUTH_SECRET, SEED_DEMO_PASSWORD, CORS_ORIGINS
-npm install
-npx prisma migrate deploy && npm run db:seed
-npm run dev                 # http://localhost:4000
-```
+## Seed data
 
 Demo accounts (password = `SEED_DEMO_PASSWORD`): `admin`, `headmaster`, `accountant`,
 `teacher1` (class teacher of Class 9-A), `teacher2`, `student1`, `student2`, `guardian1`.
@@ -339,3 +419,7 @@ Seeded demo data (idempotent, created only when missing):
   **student1 has paid, student2 still owes**, so student2's admit card / marksheet return `403 dues_pending` until paid.
 - Exam "Half Yearly 2027" with marks for 9-A, already `PUBLISHED`.
 - Targeted notices (Class 9 students/guardians; teachers) and one pending teacher leave.
+
+## 👤 Author
+
+**Reduanul Islam** · [@ranastudent](https://github.com/ranastudent)
