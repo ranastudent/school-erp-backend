@@ -32,6 +32,8 @@ export type Topic =
   | "inquiries"
   | "unknown";
 
+export type Lang = "bn" | "en";
+
 export type Day = { kind: "today" | "tomorrow" | "weekday"; dayOfWeek: number; label: string };
 
 export type Card =
@@ -57,6 +59,7 @@ export type Ctx = {
   message: string;
   day: Day | null;
   studentId?: string; // guardian: which child (verified against DB before use)
+  lang: Lang; // language of the answer text (data from the DB is shown as stored)
 };
 
 export type HistoryItem = { role: "user" | "assistant"; text: string };

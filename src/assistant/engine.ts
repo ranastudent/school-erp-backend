@@ -5,21 +5,24 @@ import type { SessionPayload } from "../lib/session.js";
 import { geminiAnswer, geminiClassify, geminiEnabled } from "./gemini.js";
 import { classifyRules, dhakaNow, parseDay } from "./nlu.js";
 import { answer, inquiryHandover, PUBLIC_TOPIC_ABOUT, publicHandlers, publicPassages, type Answer } from "./public.js";
-import type { Ctx, HistoryItem, Reply, Topic } from "./types.js";
+import type { Ctx, HistoryItem, Lang, Reply, Topic } from "./types.js";
 
 export type Handler = (ctx: Ctx) => Promise<Answer>;
 export type RoleModule = {
   handlers: Partial<Record<Topic, Handler>>;
   about: Partial<Record<Topic, string>>;
   handover: (ctx: Ctx) => Answer;
-  suggestions: string[];
+  suggestions: { bn: string[]; en: string[] };
 };
 
 const publicModule: RoleModule = {
   handlers: publicHandlers,
   about: PUBLIC_TOPIC_ABOUT,
-  handover: (ctx) => inquiryHandover(ctx.message, "এই প্রশ্নের উত্তর আমার কাছে নেই।"),
-  suggestions: ["ভর্তির তথ্য", "মাসিক বেতন কত?", "পরবর্তী ছুটি কবে?"],
+  handover: (ctx) => inquiryHandover(ctx, ctx.message, ctx.lang === "en" ? "I don't have the answer to this." : "এই প্রশ্নের উত্তর আমার কাছে নেই।"),
+  suggestions: {
+    bn: ["ভর্তির তথ্য", "মাসিক বেতন কত?", "পরবর্তী ছুটি কবে?"],
+    en: ["Admission info", "What is the monthly fee?", "When is the next holiday?"],
+  },
 };
 
 // Signed-in roles extend the public module (registered by later steps).
@@ -52,10 +55,11 @@ export async function respond(
   message: string,
   history: HistoryItem[] = [],
   studentId?: string,
+  lang: Lang = "bn",
 ): Promise<Reply> {
   const m = moduleFor(session);
   const allowed = Object.keys(m.handlers) as Topic[];
-  const ctx: Ctx = { session, message, day: parseDay(message), studentId };
+  const ctx: Ctx = { session, message, day: parseDay(message), studentId, lang };
   const useAi = await aiAllowedToday();
 
   let engine: Reply["engine"] = "rules";
@@ -84,7 +88,7 @@ export async function respond(
     a = await h(ctx);
   } else {
     // Free-form: grounded on PUBLIC text only, quotes checked by code.
-    const g = useAi ? await geminiAnswer(message, await publicPassages()) : null;
+    const g = useAi ? await geminiAnswer(message, await publicPassages(), lang) : null;
     if (g) {
       engine = "gemini";
       a = answer(g.text, { sources: g.sources });
@@ -92,7 +96,7 @@ export async function respond(
       a = m.handover(ctx);
     }
   }
-  if (!a.suggestions.length && (topic === "unknown" || a.handover)) a.suggestions = m.suggestions;
+  if (!a.suggestions.length && (topic === "unknown" || a.handover)) a.suggestions = m.suggestions[lang];
 
   await prisma.assistantLog.create({
     data: { userId: session?.uid ?? null, role: session?.role ?? null, topic, engine, handover: a.handover },

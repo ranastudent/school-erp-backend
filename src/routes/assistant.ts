@@ -26,6 +26,7 @@ const chatSchema = z.object({
     .max(12)
     .default([]),
   studentId: z.string().min(1).optional(),
+  lang: z.enum(["bn", "en"]).default("bn"), // language of the answer text
 });
 
 assistantRouter.get("/status", (_req, res) => {
@@ -35,13 +36,13 @@ assistantRouter.get("/status", (_req, res) => {
 /** Website visitors (no login). */
 assistantRouter.post("/public/chat", rateLimit({ windowMs: 10 * 60_000, max: 30, key: "assistant-public" }), async (req, res) => {
   const d = parse(chatSchema.omit({ studentId: true }), req.body);
-  res.json({ reply: await respond(null, d.message, d.history) });
+  res.json({ reply: await respond(null, d.message, d.history, undefined, d.lang) });
 });
 
 /** Signed-in users: answers include their own records, under the same access rules as the API. */
 assistantRouter.post("/chat", requireAuth, rateLimit({ windowMs: 10 * 60_000, max: 60, key: "assistant-user" }), async (req, res) => {
   const d = parse(chatSchema, req.body);
-  res.json({ reply: await respond(req.session!, d.message, d.history, d.studentId) });
+  res.json({ reply: await respond(req.session!, d.message, d.history, d.studentId, d.lang) });
 });
 
 // ---- Support tickets: questions the assistant hands over to a person ---------

@@ -255,6 +255,9 @@ long numbers masked) and public school text. Personal records (dues, attendance,
 those answers. Free-form public answers must quote a public passage; code checks every quote and every 3+ digit number,
 otherwise a person takes over. Message text is not stored; `AssistantLog` keeps only topic, engine and handover.
 
+Language: `lang: "en"` makes the assistant write its answer text, card titles and suggestions in English (default
+`"bn"`, Bangla, with Bangla digits). Data from the database — names, notice titles, subjects — is shown as stored.
+
 Reply shape:
 `{ reply: { text, topic, engine: "gemini"|"rules", handover, cards: Card[], sources: [{ label, href? }], suggestions: string[] } }`.
 Card types: `{ type: "table", title, rows: [label, value][] }`, `{ type: "list", title, items: string[] }`,
@@ -263,8 +266,8 @@ Card types: `{ type: "table", title, rows: [label, value][] }`, `{ type: "list",
 | Method | Path | Roles | Request → Response |
 | --- | --- | --- | --- |
 | GET | `/api/assistant/status` | public | → `{ engine }` |
-| POST | `/api/assistant/public/chat` | public (30 / 10 min / IP) | `{ message (1–1000), history?: [{ role: "user"\|"assistant", text }] (max 12) }` → `{ reply }` |
-| POST | `/api/assistant/chat` | signed in (60 / 10 min / user) | `{ message, history?, studentId? }` → `{ reply }` |
+| POST | `/api/assistant/public/chat` | public (30 / 10 min / IP) | `{ message (1–1000), history?: [{ role: "user"\|"assistant", text }] (max 12), lang?: "bn"\|"en" }` → `{ reply }` |
+| POST | `/api/assistant/chat` | signed in (60 / 10 min / user) | `{ message, history?, studentId?, lang? }` → `{ reply }` |
 | POST | `/api/assistant/tickets` | signed in (20 / h) | `{ message (3–2000), subject?, category?: GENERAL\|FEES\|ACADEMIC\|ATTENDANCE\|LEAVE, studentId? }` → 201 `{ ticket }`. Student: always self; guardian: own child only (else 403) |
 | GET | `/api/assistant/tickets/mine` | signed in | → `{ items }` (own tickets with status and reply) |
 | GET | `/api/assistant/tickets?status=` | HM/admin: all · accountant: FEES · class teacher: own sections (else 403) | → `{ items: [ticket + askedBy {name, role} + student] }` |

@@ -3,7 +3,7 @@
 // and long numbers masked) and PUBLIC school text. It never sees marks, dues,
 // attendance or any other personal record — those answers are written by code.
 import { maskPersonal, normalize, toAsciiDigits } from "./nlu.js";
-import type { Topic } from "./types.js";
+import type { Lang, Topic } from "./types.js";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -99,12 +99,12 @@ export function verifyAnswer(text: string, quotes: { passageId: string; quote: s
 }
 
 /** Grounded free-form answer from public passages, or null (→ hand over to a person). */
-export async function geminiAnswer(question: string, passages: Passage[]) {
+export async function geminiAnswer(question: string, passages: Passage[], lang: Lang = "bn") {
   if (!geminiEnabled() || !passages.length) return null;
   const listing = passages.map((p) => `[${p.id}] ${p.title}\n${p.text}`).join("\n\n");
   for (let attempt = 0; attempt < 2; attempt++) {
     const fc = await call({
-      systemInstruction: { parts: [{ text: ANSWER_RULES }] },
+      systemInstruction: { parts: [{ text: lang === "en" ? `${ANSWER_RULES}\nThe visitor reads the site in English: write the answer text in English (quotes stay exactly as in the passages).` : ANSWER_RULES }] },
       contents: [{ role: "user", parts: [{ text: `Passages:\n${listing}\n\nQuestion: ${maskPersonal(question)}` }] }],
       tools: [
         {
